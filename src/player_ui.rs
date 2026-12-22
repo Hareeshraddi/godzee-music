@@ -26,7 +26,7 @@ use godzee_music::queue::Queue;
 use iced::{Color, Element, Size, Subscription, Task, Theme, window};
 use std::{path::PathBuf, time::Duration};
 
-pub(super) fn run(player: Player, paths: impl Iterator<Item = PathBuf> + 'static) -> iced::Result {
+pub fn run(player: Player, paths: impl Iterator<Item = PathBuf> + 'static) -> iced::Result {
     let theme = Theme::custom(
         String::from("Godzee Music"),
         iced::theme::Palette {
@@ -93,6 +93,26 @@ pub(super) fn run(player: Player, paths: impl Iterator<Item = PathBuf> + 'static
         })
         .subscription(App::subscription)
         .run()
+}
+
+#[cfg(not(target_os = "android"))]
+async fn pick_audio_files() -> Vec<PathBuf> {
+    rfd::AsyncFileDialog::new()
+        .add_filter(
+            "Audio",
+            &["mp3", "flac", "m4a", "mp4", "wav", "ogg", "oga", "aac"],
+        )
+        .pick_files()
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|file| file.path().to_owned())
+        .collect()
+}
+
+#[cfg(target_os = "android")]
+async fn pick_audio_files() -> Vec<PathBuf> {
+    Vec::new()
 }
 
 fn main_window_settings() -> window::Settings {
@@ -1219,22 +1239,7 @@ impl App {
                 return self.library.update(msg).map(Message::Library);
             }
             Message::Browse => {
-                return Task::perform(
-                    async {
-                        rfd::AsyncFileDialog::new()
-                            .add_filter(
-                                "Audio",
-                                &["mp3", "flac", "m4a", "mp4", "wav", "ogg", "oga", "aac"],
-                            )
-                            .pick_files()
-                            .await
-                            .unwrap_or_default()
-                            .into_iter()
-                            .map(|file| file.path().to_owned())
-                            .collect()
-                    },
-                    Message::Picked,
-                );
+                return Task::perform(pick_audio_files(), Message::Picked);
             }
             Message::Picked(paths) if !paths.is_empty() => {
                 self.load(paths.into_iter().map(Source::File).map(QueueItem::Direct))

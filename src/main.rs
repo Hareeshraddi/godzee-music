@@ -1,10 +1,8 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
-mod player_ui;
-
 fn main() -> anyhow::Result<()> {
     let player = godzee_music::audio::Player::new()?;
     let paths = std::env::args_os().skip(1).map(std::path::PathBuf::from);
-    player_ui::run(player, paths)?;
+    godzee_music::player_ui::run(player, paths)?;
     Ok(())
 }

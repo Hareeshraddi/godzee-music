@@ -9,6 +9,19 @@ use iced::{
 };
 use std::{path::PathBuf, sync::Arc};
 
+#[cfg(not(target_os = "android"))]
+async fn pick_folder() -> Option<PathBuf> {
+    rfd::AsyncFileDialog::new()
+        .pick_folder()
+        .await
+        .map(|folder| folder.path().to_owned())
+}
+
+#[cfg(target_os = "android")]
+async fn pick_folder() -> Option<PathBuf> {
+    None
+}
+
 #[derive(Debug, Clone)]
 pub(super) enum Msg {
     Open,
@@ -125,15 +138,7 @@ impl Pane {
                 }
             }
             Msg::Choose => {
-                return Task::perform(
-                    async {
-                        rfd::AsyncFileDialog::new()
-                            .pick_folder()
-                            .await
-                            .map(|f| f.path().to_owned())
-                    },
-                    Msg::Folder,
-                );
+                return Task::perform(pick_folder(), Msg::Folder);
             }
             Msg::Folder(Some(folder)) => return self.scan(Some(folder)),
             Msg::Rescan => return self.scan(None),

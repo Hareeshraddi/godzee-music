@@ -4,6 +4,9 @@ version = "1.5.3"
 edition = "2024"
 publish = false
 
+[lib]
+crate-type = ["rlib", "cdylib"]
+
 [workspace]
 members = ["crates/godzee-covers", "crates/godzee-lyrics"]
 
@@ -28,9 +31,8 @@ rusqlite = { version = "0.32", features = ["bundled"] }
 tokio = { version = "1", features = ["rt", "net", "time", "io-util"] }
 walkdir = "2"
 cpal = "0.16"
-iced = { git = "https://github.com/maxbergmark/iced", branch = "test/force_copy_src", features = ["wgpu", "tokio", "image", "svg"] }
+iced_winit = { git = "https://github.com/maxbergmark/iced", branch = "test/force_copy_src", default-features = false }
 iced_glass = { git = "https://github.com/maxbergmark/iced_glass", rev = "365840d547a7489d2ed03bf8cc1c53eea19b867c" }
-rfd = "0.16"
 ringbuf = "0.4.8"
 rubato = { version = "0.16.2", default-features = false }
 symphonia-adapter-libopus = "=0.2.0"
@@ -43,6 +45,14 @@ tiny-skia = { version = "0.11", default-features = false, features = ["std", "si
 log = "0.4"
 iced_runtime = { git = "https://github.com/maxbergmark/iced", branch = "test/force_copy_src" }
 
+[target.'cfg(not(target_os = "android"))'.dependencies]
+iced = { git = "https://github.com/maxbergmark/iced", branch = "test/force_copy_src", features = ["wgpu", "tokio", "image", "svg"] }
+rfd = "0.16"
+
+[target.'cfg(target_os = "android")'.dependencies]
+iced = { git = "https://github.com/maxbergmark/iced", branch = "test/force_copy_src", default-features = false, features = ["wgpu", "tokio", "image", "svg", "tiny-skia", "crisp", "web-colors", "thread-pool"] }
+winit = { version = "0.30", default-features = false, features = ["rwh_06", "android-native-activity"] }
+
 [target.'cfg(windows)'.dependencies]
 raw-window-handle = "0.6"
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_UI_WindowsAndMessaging", "Win32_System_LibraryLoader", "Win32_UI_Controls", "Win32_UI_HiDpi", "Win32_UI_Shell"] }
@@ -53,3 +63,5 @@ cpal = { version = "0.16", features = ["audio_thread_priority"] }
 iced_wgpu = { path = "vendor/iced_wgpu" }
 # Iced c038b58 with shadows clipped to software redraw regions.
 iced_tiny_skia = { path = "vendor/iced_tiny_skia" }
+# Iced c038b58 with an Android event loop hook for the native activity.
+iced_winit = { path = "vendor/iced_winit" }

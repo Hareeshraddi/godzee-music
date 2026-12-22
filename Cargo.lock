@@ -1874,6 +1874,7 @@ dependencies = [
  "iced",
  "iced_glass",
  "iced_runtime",
+ "iced_winit",
  "image 0.24.9",
  "lofty",
  "log",
@@ -1894,6 +1895,7 @@ dependencies = [
  "url",
  "walkdir",
  "windows-sys 0.61.2",
+ "winit",
  "yt-dlp",
  "zip",
 ]
@@ -2376,7 +2378,6 @@ dependencies = [
 [[package]]
 name = "iced_winit"
 version = "0.14.0"
-source = "git+https://github.com/maxbergmark/iced?branch=test%2Fforce_copy_src#c038b58400488a60dd5e4ca4e5ffb030b4b7fd84"
 dependencies = [
  "iced_debug",
  "iced_program",

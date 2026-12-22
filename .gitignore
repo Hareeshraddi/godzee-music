@@ -1,2 +1,5 @@
 /target/
 docs
+# Android build outputs and local signing key
+/dist/
+/android/*.keystore
