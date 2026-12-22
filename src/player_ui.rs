@@ -1185,6 +1185,9 @@ impl App {
                     self.screen = Screen::Player;
                 }
             }
+            Message::Playlists(playlists::Msg::Download(track)) => {
+                return self.update(Message::Download(track));
+            }
             Message::Playlists(msg @ playlists::Msg::Cover(..)) => {
                 return self.playlists.update(msg).map(Message::Playlists);
             }

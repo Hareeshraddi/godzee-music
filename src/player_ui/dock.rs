@@ -90,6 +90,25 @@ pub(super) fn save_button<'a>(
     )
 }
 
+pub(super) fn download_button<'a, M: Clone + 'a>(
+    track: godzee_music::providers::youtube::Track,
+    msg: impl Fn(godzee_music::library::playlists::SavedTrack) -> M + 'a,
+) -> Element<'a, M> {
+    control_face(
+        icon!("download"),
+        "Download",
+        true,
+        move |button| {
+            button.on_press(msg(godzee_music::library::playlists::SavedTrack::YouTube(
+                track.clone(),
+            )))
+        },
+        false,
+        false,
+        None,
+    )
+}
+
 fn control_face<'a, M: Clone + 'a>(
     glyph: iced::widget::Svg<'a>,
     label: &'a str,
@@ -899,32 +918,35 @@ impl App {
             if let Some(reason) = self.skipped.get(&index) {
                 label = label.push(text(format!("Skipped: {reason}")).size(12).color(MUTED));
             }
-            rows = rows.push(super::context::row(
-                row![
-                    super::material::button(
-                        row![
-                            text(format!("{:02}", index + 1))
-                                .width(24)
-                                .size(13)
-                                .color(if selected { SECONDARY } else { MUTED }),
-                            label
-                        ]
-                        .align_y(Alignment::Center),
-                    )
-                    .width(Length::Fill)
-                    .padding([6, 8])
-                    .style(if selected {
-                        material::selected_button
-                    } else {
-                        super::material::text_button
-                    })
-                    .on_press(Message::Select(index)),
-                    save_button(move || item.saved())
-                ]
-                .spacing(4)
-                .align_y(Alignment::Center),
-                move |point| Message::QueueMenu(index, point),
-            ));
+            let mut actions = row![
+                super::material::button(
+                    row![
+                        text(format!("{:02}", index + 1))
+                            .width(24)
+                            .size(13)
+                            .color(if selected { SECONDARY } else { MUTED }),
+                        label
+                    ]
+                    .align_y(Alignment::Center),
+                )
+                .width(Length::Fill)
+                .padding([6, 8])
+                .style(if selected {
+                    material::selected_button
+                } else {
+                    super::material::text_button
+                })
+                .on_press(Message::Select(index)),
+                save_button(move || item.saved())
+            ]
+            .spacing(4)
+            .align_y(Alignment::Center);
+            if let godzee_music::library::playlists::SavedTrack::YouTube(track) = item.saved() {
+                actions = actions.push(download_button(track, Message::Download));
+            }
+            rows = rows.push(super::context::row(actions, move |point| {
+                Message::QueueMenu(index, point)
+            }));
         }
         let len = self.queue.entries().len();
         let track_count = if len == 0 {

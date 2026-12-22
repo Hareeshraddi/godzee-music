@@ -244,6 +244,7 @@ pub(super) enum Msg {
     Select(PlaylistId),
     TrackMenu(usize, iced::Point),
     SaveTrack(usize),
+    Download(SavedTrack),
     Edit(Edit),
     Loaded(Result<Arc<Contents>, String>),
     Play(usize),
@@ -488,7 +489,7 @@ impl Pane {
                     return self.load(move |db| db.edit(id, edit));
                 }
             }
-            Msg::TrackMenu(..) | Msg::SaveTrack(_) | Msg::Play(_) => {}
+            Msg::TrackMenu(..) | Msg::SaveTrack(_) | Msg::Play(_) | Msg::Download(_) => {}
         }
         Task::none()
     }
@@ -618,7 +619,7 @@ impl Pane {
                     .border_radius(super::material::INNER_RADIUS)
                     .into(),
                 };
-                let row = row![
+                let mut row = row![
                     cover,
                     iced::widget::container(label)
                         .width(Length::Fill)
@@ -640,6 +641,9 @@ impl Pane {
                 .align_y(Alignment::Center)
                 .spacing(10)
                 .padding([4, 8]);
+                if ready && let SavedTrack::YouTube(track) = &entry.track {
+                    row = row.push(super::dock::download_button(track.clone(), Msg::Download));
+                }
                 rows = if ready {
                     rows.push(super::context::track_row(
                         iced::widget::mouse_area(row).on_double_click(Msg::Play(i)),

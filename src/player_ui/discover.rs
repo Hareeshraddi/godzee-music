@@ -325,7 +325,8 @@ impl Pane {
             button,
             dock::save_button(
                 move || godzee_music::library::playlists::SavedTrack::YouTube(pick.track.clone())
-            )
+            ),
+            dock::download_button(pick.track.clone(), Message::Download)
         ]
         .spacing(4)
         .align_y(Alignment::Center);
@@ -513,11 +514,15 @@ impl Pane {
                             revision: self.revision,
                             index,
                         }),
-                        dock::save_button(move || {
-                            godzee_music::library::playlists::SavedTrack::YouTube(
-                                pick.track.clone(),
-                            )
-                        })
+                        row![
+                            dock::save_button(move || {
+                                godzee_music::library::playlists::SavedTrack::YouTube(
+                                    pick.track.clone(),
+                                )
+                            }),
+                            dock::download_button(pick.track.clone(), Message::Download)
+                        ]
+                        .spacing(4)
                     ]
                     .spacing(4),
                     move |point| {

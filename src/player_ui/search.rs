@@ -427,9 +427,12 @@ impl Pane {
                         revision: self.revision,
                         index: i,
                     }));
-                let item = row![item, dock::save_button(move || track.clone())]
+                let mut item = row![item, dock::save_button(move || track.clone())]
                     .spacing(4)
                     .align_y(Alignment::Center);
+                if let SavedTrack::YouTube(youtube) = track {
+                    item = item.push(dock::download_button(youtube.clone(), Message::Download));
+                }
                 rows = rows.push(context::row(item, move |point| {
                     Message::TrackMenu(track.clone(), point)
                 }));
