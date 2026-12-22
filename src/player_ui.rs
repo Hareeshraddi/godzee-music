@@ -1071,6 +1071,11 @@ impl App {
                 };
             }
             Message::ShowDiscover => self.screen = Screen::Discover,
+            Message::Discover(discover::Msg::Language(language)) => {
+                return self
+                    .discover
+                    .select_language(language, self.youtube.clone());
+            }
             Message::Discover(msg) => return self.discover.update(msg),
             Message::RefreshDiscover => return self.discover.refresh(self.youtube.clone()),
             Message::DiscoverLoaded(id, result) => return self.discover.loaded(id, result),

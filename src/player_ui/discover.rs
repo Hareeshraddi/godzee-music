@@ -1,5 +1,5 @@
 use super::{Message, artwork, background, dock, material};
-use godzee_music::providers::youtube::{self, Track, VideoId, Youtube};
+use godzee_music::providers::youtube::{self, Language, Track, VideoId, Youtube};
 use iced::{
     Alignment, Color, ContentFit, Element, Fill, Task,
     widget::{
@@ -44,6 +44,7 @@ pub(super) enum Msg {
     FeaturedScrolled(f32),
     InterruptFeatured,
     InterruptSongs,
+    Language(Option<Language>),
     SongPage { page: usize, width: f32 },
     SongScrolled { offset: f32, width: f32 },
     Snap { revision: u64, width: f32 },
@@ -61,6 +62,7 @@ pub(super) struct Pane {
     song_motion: Option<super::motion::Spring>,
     artwork_error: bool,
     backdrop: Option<background::Tint>,
+    language: Option<Language>,
 }
 fn scroll(id: &'static str, x: f32) -> Task<Message> {
     operation::scroll_to(id, scrollable::AbsoluteOffset { x, y: 0. })
@@ -123,9 +125,21 @@ impl Pane {
     pub(super) fn tint(&self) -> Option<&background::Tint> {
         self.backdrop.as_ref()
     }
+    pub(super) fn select_language(
+        &mut self,
+        language: Option<Language>,
+        provider: Arc<Youtube>,
+    ) -> Task<Message> {
+        if self.language == language {
+            return Task::none();
+        }
+        self.language = language;
+        self.refresh(provider)
+    }
     pub(super) fn refresh(&mut self, provider: Arc<Youtube>) -> Task<Message> {
         self.revision += 1;
         let revision = self.revision;
+        let language = self.language;
         self.state = State::Loading;
         self.backdrop = None;
         self.featured_offset = 0.;
@@ -140,7 +154,7 @@ impl Pane {
             scroll(SONG_SCROLL, 0.),
             Task::perform(
                 async move {
-                    youtube::discover(provider)
+                    youtube::discover(provider, language)
                         .await
                         .map(|tracks| {
                             Arc::from(
@@ -393,20 +407,44 @@ impl Pane {
                 false,
             )
         };
-        let mut page = column![
-            row![
-                text("Discover")
-                    .size(30)
-                    .font(material::HEADING)
-                    .line_height(1.12),
-                horizontal(),
-                material::button("Refresh picks")
-                    .style(dock::soft_button)
-                    .on_press(Message::RefreshDiscover),
+        let choices = std::iter::once((None, "All languages")).chain(
+            Language::ALL
+                .into_iter()
+                .map(|language| (Some(language), language.label())),
+        );
+        let chips = choices.fold(
+            row![].spacing(6).align_y(Alignment::Center),
+            |chips, (choice, label)| {
+                let style = if self.language == choice {
+                    material::selected_button
+                } else {
+                    material::secondary_button
+                };
+                chips.push(
+                    material::button(label)
+                        .style(style)
+                        .on_press(Message::Discover(Msg::Language(choice))),
+                )
+            },
+        );
+        let mut page =
+            column![
+                row![
+                    text("Discover")
+                        .size(30)
+                        .font(material::HEADING)
+                        .line_height(1.12),
+                    horizontal(),
+                    material::button("Refresh picks")
+                        .style(dock::soft_button)
+                        .on_press(Message::RefreshDiscover),
+                ]
+                .align_y(Alignment::Center),
+                material::scrollable(chips).width(Fill).direction(
+                    scrollable::Direction::Horizontal(scrollable::Scrollbar::hidden(),)
+                ),
             ]
-            .align_y(Alignment::Center)
-        ]
-        .spacing(12);
+            .spacing(12);
         match &self.state {
             State::Failed(error) => {
                 return page
@@ -695,6 +733,24 @@ mod tests {
         }
     }
     #[test]
+    fn choosing_a_language_refreshes_discover_with_that_selection() {
+        let mut pane = fixture();
+        assert_eq!(pane.language, None);
+        let before = pane.revision;
+        let _ = pane.select_language(Some(Language::Kannada), Arc::new(Youtube::default()));
+        assert_eq!(pane.language, Some(Language::Kannada));
+        assert_eq!(pane.revision, before + 1);
+        let after = pane.revision;
+        let _ = pane.select_language(Some(Language::Kannada), Arc::new(Youtube::default()));
+        assert_eq!(
+            pane.revision, after,
+            "re-selecting the same language is a no-op"
+        );
+        let _ = pane.select_language(None, Arc::new(Youtube::default()));
+        assert_eq!(pane.language, None);
+        assert_eq!(pane.revision, after + 1);
+    }
+    #[test]
     fn unavailable_art_is_never_replaced_by_generated_content() {
         let mut pane = fixture();
         let id = pane.picks()[0].track.id.clone();
@@ -739,8 +795,8 @@ mod tests {
         ))
         .expect("test renderer");
         for (point, index) in [
-            (iced::Point::new(100., 150.), 0),
-            (iced::Point::new(150., 410.), 6),
+            (iced::Point::new(100., 192.), 0),
+            (iced::Point::new(150., 452.), 6),
         ] {
             let mut ui = UserInterface::build(
                 pane.view(860.),

@@ -39,7 +39,7 @@ install -Dm644 godzee-music.png "${XDG_DATA_HOME:-$HOME/.local/share}/icons/hico
 install -Dm644 godzee-music.desktop "${XDG_DATA_HOME:-$HOME/.local/share}/applications/godzee-music.desktop"
 ```
 
-1. Browse **Discover** for songs from YouTube Music, or use **Ctrl+K** to search YouTube Music songs and your local library.
+1. Browse **Discover** for songs from YouTube Music, or use **Ctrl+K** to search YouTube Music songs and your local library. Discover suggests songs across Kannada, Hindi, English, Malayalam, and Telugu; use the language buttons under the title to focus on one.
 2. Use **Open files** to play individual files, or choose your music folder in **Library**.
 3. Use the playlist-add button beside a track to find an existing playlist or create one without leaving your current screen. Right-click tracks for queue and playlist actions. Double-click a playlist track to play it.
 4. In **Playlists**, choose **Import playlist**, paste a public Apple Music, Spotify, or SoundCloud link, preview the tracks and warnings, then save it. Imported songs retain their source metadata and resolve to matching YouTube Music recordings when played. Private playlists and YouTube Music playlist imports are not supported yet.

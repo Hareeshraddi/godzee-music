@@ -177,15 +177,73 @@ fn playback_uses_music_quality_opus_and_rejects_low_bitrate_fallbacks()
 }
 
 #[test]
+fn discover_searches_every_language_or_three_queries_of_the_chosen_one() {
+    let every = discover_requests(None);
+    assert_eq!(every.len(), Language::ALL.len());
+    for (language, query) in &every {
+        assert!(language.queries().contains(query));
+    }
+    let searched: Vec<_> = every.iter().map(|(language, _)| *language).collect();
+    assert_eq!(searched, Language::ALL);
+    let labels: Vec<_> = Language::ALL
+        .iter()
+        .map(|language| language.label())
+        .collect();
+    assert_eq!(
+        labels,
+        ["Kannada", "Hindi", "English", "Malayalam", "Telugu"]
+    );
+    for language in Language::ALL {
+        let requests = discover_requests(Some(language));
+        assert_eq!(requests.len(), 3);
+        assert!(requests.iter().all(|(chosen, _)| *chosen == language));
+        let mut queries: Vec<_> = requests.iter().map(|(_, query)| *query).collect();
+        queries.sort_unstable();
+        queries.dedup();
+        assert_eq!(queries.len(), 3, "each request uses its own query");
+        assert!(
+            queries
+                .iter()
+                .all(|query| language.queries().contains(query))
+        );
+    }
+}
+
+#[test]
+fn discover_interleaves_languages_and_drops_duplicate_video_ids() {
+    let buckets = vec![
+        vec![("a", 1), ("b", 2), ("c", 3)],
+        vec![("b", 4), ("d", 5), ("e", 6)],
+        vec![("f", 7)],
+    ];
+    let merged = merge_round_robin(
+        buckets.clone(),
+        |(key, _)| (*key).to_owned(),
+        DISCOVER_LIMIT,
+    );
+    let keys: Vec<_> = merged.iter().map(|(key, _)| *key).collect();
+    assert_eq!(keys, ["a", "b", "f", "c", "d", "e"]);
+    assert_eq!(merged[1].1, 4, "first occurrence of a duplicate wins");
+    let capped = merge_round_robin(buckets, |(key, _)| (*key).to_owned(), 3);
+    let keys: Vec<_> = capped.iter().map(|(key, _)| *key).collect();
+    assert_eq!(keys, ["a", "b", "f"]);
+    let empty: Vec<(&str, u32)> = merge_round_robin(vec![vec![], vec![]], |_| String::new(), 24);
+    assert!(empty.is_empty());
+}
+
+#[test]
 #[ignore = "requires YouTube discovery network"]
 fn live_discover_returns_individual_songs_with_thumbnail_sources()
 -> Result<(), Box<dyn std::error::Error>> {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()?;
-    let songs = runtime.block_on(discover(Arc::new(Youtube::default())))?;
+    let songs = runtime.block_on(discover(
+        Arc::new(Youtube::default()),
+        Some(Language::Kannada),
+    ))?;
     assert!(!songs.is_empty());
-    assert!(songs.len() <= 24);
+    assert!(songs.len() <= DISCOVER_LIMIT);
     assert!(songs.iter().all(|t| !t.artist.trim().is_empty()));
     assert!(songs.iter().all(|t| t.thumbnail.is_some()));
     println!("{} individual songs", songs.len());

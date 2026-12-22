@@ -444,52 +444,153 @@ pub(crate) async fn resolve_streams(id: &VideoId, format: Option<&str>) -> Resul
     streams(&output)
 }
 
-pub async fn discover(provider: Arc<Youtube>) -> Result<Vec<Track>, Error> {
-    let mut artists = [
-        "Radiohead",
-        "Sade",
-        "Beach House",
-        "Slowdive",
-        "Brent Faiyaz",
-        "Daft Punk",
-        "Mazzy Star",
-        "Erykah Badu",
-        "Cocteau Twins",
-        "Massive Attack",
-        "Panchiko",
-        "Frank Ocean",
-        "The Cure",
-        "Gorillaz",
-        "Kendrick Lamar",
-        "Portishead",
-        "Tame Impala",
-        "Aaliyah",
-        "Björk",
-        "D'Angelo",
-        "Yung Lean",
-        "Men I Trust",
-        "Deftones",
-        "FKA twigs",
+pub const DISCOVER_LIMIT: usize = 24;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Language {
+    Kannada,
+    Hindi,
+    English,
+    Malayalam,
+    Telugu,
+}
+
+impl Language {
+    pub const ALL: [Language; 5] = [
+        Language::Kannada,
+        Language::Hindi,
+        Language::English,
+        Language::Malayalam,
+        Language::Telugu,
     ];
-    fastrand::shuffle(&mut artists);
-    let (a, b, c) = tokio::join!(
-        music::search(&provider, artists[0], 8),
-        music::search(&provider, artists[1], 8),
-        music::search(&provider, artists[2], 8)
-    );
-    let mut songs = Vec::new();
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Language::Kannada => "Kannada",
+            Language::Hindi => "Hindi",
+            Language::English => "English",
+            Language::Malayalam => "Malayalam",
+            Language::Telugu => "Telugu",
+        }
+    }
+
+    fn queries(self) -> &'static [&'static str] {
+        match self {
+            Language::Kannada => &[
+                "Kannada hit songs",
+                "Kannada romantic songs",
+                "Kannada evergreen songs",
+                "Kannada mass songs",
+            ],
+            Language::Hindi => &[
+                "Hindi hit songs",
+                "Hindi romantic songs",
+                "Bollywood hits",
+                "Hindi evergreen songs",
+            ],
+            Language::English => &[
+                "English hit songs",
+                "English pop hits",
+                "English rock classics",
+                "English love songs",
+            ],
+            Language::Malayalam => &[
+                "Malayalam hit songs",
+                "Malayalam romantic songs",
+                "Malayalam evergreen songs",
+                "Malayalam melody hits",
+            ],
+            Language::Telugu => &[
+                "Telugu hit songs",
+                "Telugu romantic songs",
+                "Telugu mass songs",
+                "Telugu evergreen songs",
+            ],
+        }
+    }
+
+    fn pick_query(self) -> &'static str {
+        let queries = self.queries();
+        queries[fastrand::usize(..queries.len())]
+    }
+}
+
+/// One entry per YouTube Music search the Discover screen runs.
+/// `None` covers every language once so a refresh mixes all five industries;
+/// a specific language searches three of its own queries.
+fn discover_requests(language: Option<Language>) -> Vec<(Language, &'static str)> {
+    match language {
+        Some(language) => {
+            let mut queries = language.queries().to_vec();
+            fastrand::shuffle(&mut queries);
+            queries.truncate(3);
+            queries.into_iter().map(|query| (language, query)).collect()
+        }
+        None => Language::ALL
+            .into_iter()
+            .map(|language| (language, language.pick_query()))
+            .collect(),
+    }
+}
+
+/// Interleaves each language's songs so no single industry fills the page,
+/// dropping duplicate video IDs until `limit` songs are collected.
+fn merge_round_robin<T>(buckets: Vec<Vec<T>>, key: impl Fn(&T) -> String, limit: usize) -> Vec<T> {
+    let mut buckets: Vec<VecDeque<T>> = buckets.into_iter().map(VecDeque::from).collect();
     let mut seen = std::collections::HashSet::new();
+    let mut merged = Vec::new();
+    loop {
+        let mut progressed = false;
+        for bucket in &mut buckets {
+            while let Some(item) = bucket.pop_front() {
+                if seen.insert(key(&item)) {
+                    merged.push(item);
+                    progressed = true;
+                    break;
+                }
+            }
+            if merged.len() >= limit {
+                return merged;
+            }
+        }
+        if !progressed {
+            return merged;
+        }
+    }
+}
+
+pub async fn discover(
+    provider: Arc<Youtube>,
+    language: Option<Language>,
+) -> Result<Vec<Track>, Error> {
+    let requests = discover_requests(language);
+    let results = futures_util::future::join_all(requests.into_iter().map(|(language, query)| {
+        let provider = Arc::clone(&provider);
+        async move { (language, music::search(&provider, query, 8).await) }
+    }))
+    .await;
+    let mut buckets: Vec<(Language, Vec<music::CatalogSong>)> = Language::ALL
+        .iter()
+        .map(|language| (*language, Vec::new()))
+        .collect();
     let mut last_error = None;
-    for result in [a, b, c] {
+    for (language, result) in results {
         match result {
-            Ok(tracks) => songs.extend(
-                tracks
-                    .into_iter()
-                    .filter(|t| seen.insert(t.id().as_str().to_owned())),
-            ),
+            Ok(songs) => {
+                if let Some((_, bucket)) =
+                    buckets.iter_mut().find(|(region, _)| *region == language)
+                {
+                    bucket.extend(songs);
+                }
+            }
             Err(error) => last_error = Some(error),
         }
     }
+    let songs = merge_round_robin(
+        buckets.into_iter().map(|(_, songs)| songs).collect(),
+        |song| song.id().as_str().to_owned(),
+        DISCOVER_LIMIT,
+    );
     if songs.is_empty() {
         return Err(last_error.unwrap_or_else(|| {
             Error::Unavailable(
@@ -497,8 +598,6 @@ pub async fn discover(provider: Arc<Youtube>) -> Result<Vec<Track>, Error> {
             )
         }));
     }
-    fastrand::shuffle(&mut songs);
-    songs.truncate(24);
     music::metadata(songs).await
 }
 
