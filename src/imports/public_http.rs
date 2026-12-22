@@ -63,7 +63,7 @@ impl Transport {
                 .redirect(reqwest::redirect::Policy::none())
                 .connect_timeout(Duration::from_secs(8))
                 .timeout(Duration::from_secs(20))
-                .user_agent("Capsule/1.3 (https://github.com/getcapsule/reimagined)")
+                .user_agent("GodzeeMusic/1.3 (https://github.com/getcapsule/reimagined)")
                 .build()
                 .map_err(|_| "Could not initialize public metadata access.".to_string())?,
             gate: Semaphore::new(2),

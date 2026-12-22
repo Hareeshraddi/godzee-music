@@ -43,7 +43,7 @@ impl Http {
         let client = reqwest::Client::builder()
             .https_only(true)
             .user_agent(concat!(
-                "Capsule/",
+                "GodzeeMusic/",
                 env!("CARGO_PKG_VERSION"),
                 " (https://github.com/getcapsule/reimagined)"
             ))

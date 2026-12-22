@@ -1,5 +1,5 @@
 use crate::player_ui::{dock, material};
-use capsule::imports::{self, Cancellation, ImportedCollection};
+use godzee_music::imports::{self, Cancellation, ImportedCollection};
 use iced::{
     Element, Length, Task,
     widget::{column, row, text, text_input},

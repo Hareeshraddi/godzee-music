@@ -11,9 +11,9 @@ use std::{
 };
 use thiserror::Error;
 
-/// Replace with the Capsule Discord application ID, or set `CAPSULE_DISCORD_APP_ID`.
+/// Replace with the Godzee Music Discord application ID, or set `GODZEE_DISCORD_APP_ID`.
 pub(crate) const APPLICATION_ID: &str = "1577367506853564599";
-const ENV_APPLICATION_ID: &str = "CAPSULE_DISCORD_APP_ID";
+const ENV_APPLICATION_ID: &str = "GODZEE_DISCORD_APP_ID";
 const CONNECT_RETRY_MIN: Duration = Duration::from_secs(2);
 const CONNECT_RETRY_MAX: Duration = Duration::from_secs(60);
 const PROGRESS_THRESHOLD: Duration = Duration::from_millis(1_500);
@@ -293,7 +293,7 @@ impl DiscordPresence {
             let (wake, inbox) = mpsc::sync_channel(1);
             if let Ok(thread) =
                 thread::Builder::new()
-                    .name("capsule-discord".into())
+                    .name("godzee-discord".into())
                     .spawn(move || {
                         let client = DiscordClient::new(&id);
                         worker(Session::new(client, false, Instant::now()), &shared, inbox);
@@ -475,7 +475,7 @@ mod tests {
         let value = &session.transport.activities[0];
         assert_eq!(value["details"], "Weird Fishes");
         assert!(value.get("assets").is_none());
-        assert_eq!(value["buttons"][0]["label"], "Get capsule");
+        assert_eq!(value["buttons"][0]["label"], "Get Godzee Music");
     }
 
     #[test]

@@ -1,5 +1,5 @@
 use super::{Message, artwork, background, dock, material};
-use capsule::providers::youtube::{self, Track, VideoId, Youtube};
+use godzee_music::providers::youtube::{self, Track, VideoId, Youtube};
 use iced::{
     Alignment, Color, ContentFit, Element, Fill, Task,
     widget::{
@@ -365,15 +365,15 @@ impl Pane {
             });
         let content = row![
             button,
-            dock::save_button(move || capsule::library::playlists::SavedTrack::YouTube(
-                pick.track.clone()
-            ))
+            dock::save_button(
+                move || godzee_music::library::playlists::SavedTrack::YouTube(pick.track.clone())
+            )
         ]
         .spacing(4)
         .align_y(Alignment::Center);
         super::context::row(content, move |point| {
             Message::TrackMenu(
-                capsule::library::playlists::SavedTrack::YouTube(pick.track.clone()),
+                godzee_music::library::playlists::SavedTrack::YouTube(pick.track.clone()),
                 point,
             )
         })
@@ -531,16 +531,18 @@ impl Pane {
                             revision: self.revision,
                             index,
                         }),
-                        dock::save_button(
-                            move || capsule::library::playlists::SavedTrack::YouTube(
-                                pick.track.clone()
+                        dock::save_button(move || {
+                            godzee_music::library::playlists::SavedTrack::YouTube(
+                                pick.track.clone(),
                             )
-                        )
+                        })
                     ]
                     .spacing(4),
                     move |point| {
                         Message::TrackMenu(
-                            capsule::library::playlists::SavedTrack::YouTube(pick.track.clone()),
+                            godzee_music::library::playlists::SavedTrack::YouTube(
+                                pick.track.clone(),
+                            ),
                             point,
                         )
                     },
@@ -788,9 +790,9 @@ mod tests {
         use std::path::PathBuf;
         let mut app = App::new(
             iced::Theme::Dark,
-            capsule::audio::Player::new()?,
+            godzee_music::audio::Player::new()?,
             std::iter::empty(),
-            vec![capsule::audio::OutputDevice::System],
+            vec![godzee_music::audio::OutputDevice::System],
         );
         app.discover = fixture();
         let id = app.discover.picks()[0].track.id.clone();

@@ -1,5 +1,7 @@
-use capsule::audio::{AudioError, Event, OutputDevice, Playback, Player, Source, TrackInfo};
-use capsule::discord::{DiscordPresence, NowPlaying, PlaybackState, Preference, TrackPresence};
+use godzee_music::audio::{AudioError, Event, OutputDevice, Playback, Player, Source, TrackInfo};
+use godzee_music::discord::{
+    DiscordPresence, NowPlaying, PlaybackState, Preference, TrackPresence,
+};
 mod artwork;
 mod autoplay;
 mod background;
@@ -18,15 +20,15 @@ mod motion;
 mod playlists;
 mod search;
 mod skeleton;
-use capsule::library::Track;
-use capsule::library::playlists::SavedTrack;
-use capsule::queue::Queue;
+use godzee_music::library::Track;
+use godzee_music::library::playlists::SavedTrack;
+use godzee_music::queue::Queue;
 use iced::{Color, Element, Size, Subscription, Task, Theme, window};
 use std::{path::PathBuf, time::Duration};
 
 pub(super) fn run(player: Player, paths: impl Iterator<Item = PathBuf> + 'static) -> iced::Result {
     let theme = Theme::custom(
-        String::from("Capsule"),
+        String::from("Godzee Music"),
         iced::theme::Palette {
             background: background::BASE,
             text: material::TEXT,
@@ -45,8 +47,8 @@ pub(super) fn run(player: Player, paths: impl Iterator<Item = PathBuf> + 'static
             paths.iter().cloned(),
             vec![OutputDevice::System],
         );
-        if let Ok(dir) = capsule::library::data_dir()
-            && let Ok(service) = capsule::covers::Service::new(reqwest::Client::new(), &dir)
+        if let Ok(dir) = godzee_music::library::data_dir()
+            && let Ok(service) = godzee_music::covers::Service::new(reqwest::Client::new(), &dir)
         {
             app.artwork.attach_service(std::sync::Arc::new(service));
         }
@@ -72,9 +74,9 @@ pub(super) fn run(player: Player, paths: impl Iterator<Item = PathBuf> + 'static
     iced::daemon(boot, App::update, App::daemon_view)
         .title(|app: &App, window| {
             if app.mini.window == Some(window) {
-                String::from("Capsule Mini Player")
+                String::from("Godzee Music Mini Player")
             } else {
-                String::from("capsule")
+                String::from("Godzee Music")
             }
         })
         .settings(iced::Settings {
@@ -219,7 +221,7 @@ enum DockPopup {
 
 struct App {
     search: search::Pane,
-    youtube: std::sync::Arc<capsule::providers::youtube::Youtube>,
+    youtube: std::sync::Arc<godzee_music::providers::youtube::Youtube>,
     library: library::Pane,
     playlists: playlists::Pane,
     lyrics: lyrics::Pane,
@@ -281,7 +283,7 @@ enum Message {
     },
     DiscoverCover(
         u64,
-        capsule::providers::youtube::VideoId,
+        godzee_music::providers::youtube::VideoId,
         Result<Option<iced::widget::image::Handle>, String>,
     ),
     #[cfg(windows)]
@@ -314,7 +316,7 @@ enum Message {
     Repeat,
     Autoplay(bool),
     AutoplayNext,
-    AutoplayLoaded(u64, Option<capsule::providers::youtube::RadioPage>),
+    AutoplayLoaded(u64, Option<godzee_music::providers::youtube::RadioPage>),
     AudioSettings,
     CloseMenu,
     TrackMenu(SavedTrack, iced::Point),
@@ -786,7 +788,7 @@ impl App {
         let mut palette = self.theme.palette();
         if palette.primary != accent {
             palette.primary = accent;
-            self.theme = Theme::custom(String::from("Capsule"), palette);
+            self.theme = Theme::custom(String::from("Godzee Music"), palette);
         }
     }
 
@@ -819,7 +821,7 @@ impl App {
 
     fn set_appearance(&mut self, next: material::Appearance) -> Task<Message> {
         self.appearance = next;
-        self.appearance_error = capsule::library::data_dir()
+        self.appearance_error = godzee_music::library::data_dir()
             .and_then(|dir| Ok(next.save(&dir)?))
             .err()
             .map(|e| format!("Could not save appearance: {e}"));
@@ -950,7 +952,7 @@ impl App {
                     && let Some(list) = self.playlists.contents()
                     && let Some(entry) = list.entries.get(i)
                 {
-                    use capsule::library::playlists::Edit;
+                    use godzee_music::library::playlists::Edit;
                     let edit = |action| Message::Playlists(playlists::Msg::Edit(action));
                     let mut actions = vec![
                         ("Add to queue", Message::Enqueue(entry.track.clone())),
@@ -1043,7 +1045,7 @@ impl App {
             Message::DiscordPresence(enabled) => {
                 self.presence_enabled = enabled;
                 self.presence.set_enabled(enabled);
-                self.presence_error = capsule::library::data_dir()
+                self.presence_error = godzee_music::library::data_dir()
                     .and_then(|dir| Ok(Preference { enabled }.save(&dir)?))
                     .err()
                     .map(|error| format!("Could not save Discord presence: {error}"));

@@ -1,5 +1,5 @@
 use super::{background as page_background, material};
-use capsule::library::{Album, AlbumPage, Library, LibraryError, ScanStats, Track};
+use godzee_music::library::{Album, AlbumPage, Library, LibraryError, ScanStats, Track};
 use iced::{
     Alignment, Element, Length, Task,
     widget::{

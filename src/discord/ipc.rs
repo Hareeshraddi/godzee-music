@@ -198,7 +198,7 @@ mod tests {
         use tokio::net::windows::named_pipe::{ClientOptions, ServerOptions};
 
         let path = format!(
-            r"\\.\pipe\capsule-ipc-test-{}-{}",
+            r"\\.\pipe\godzee-music-ipc-test-{}-{}",
             std::process::id(),
             fastrand::u64(..)
         );

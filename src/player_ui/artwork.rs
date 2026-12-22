@@ -31,13 +31,13 @@ pub(super) struct Details {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub(super) enum Key {
     File(PathBuf),
-    YouTube(capsule::providers::youtube::VideoId),
+    YouTube(godzee_music::providers::youtube::VideoId),
     Remote(String),
 }
 pub(super) enum Request<'a> {
     File(Option<&'a Path>),
-    YouTube(&'a capsule::providers::youtube::Track),
-    Imported(&'a capsule::imports::ImportedTrack),
+    YouTube(&'a godzee_music::providers::youtube::Track),
+    Imported(&'a godzee_music::imports::ImportedTrack),
 }
 impl Key {
     fn matches(&self, request: &Request<'_>) -> bool {
@@ -60,18 +60,21 @@ impl Key {
 pub(super) struct Artwork {
     key: Option<Key>,
     pending: bool,
-    remote: Option<std::sync::Arc<capsule::covers::Service>>,
+    remote: Option<std::sync::Arc<godzee_music::covers::Service>>,
     pub(super) tint: Option<background::Tint>,
     pub details: Option<Details>,
     pub error: Option<String>,
 }
 impl Artwork {
-    pub(super) fn attach_service(&mut self, service: std::sync::Arc<capsule::covers::Service>) {
+    pub(super) fn attach_service(
+        &mut self,
+        service: std::sync::Arc<godzee_music::covers::Service>,
+    ) {
         self.remote = Some(service);
     }
     pub(super) fn youtube_cover_url(
         &self,
-        id: &capsule::providers::youtube::VideoId,
+        id: &godzee_music::providers::youtube::VideoId,
     ) -> Option<&str> {
         if !matches!(&self.key, Some(Key::YouTube(current)) if current == id) {
             return None;
@@ -135,9 +138,9 @@ impl Artwork {
                     return (key, youtube_details(track, service).await);
                 }
                 if let Some(track) = imported.as_mut() {
-                    match capsule::imports::artwork_url(
+                    match godzee_music::imports::artwork_url(
                         track,
-                        &capsule::imports::Cancellation::default(),
+                        &godzee_music::imports::Cancellation::default(),
                     )
                     .await
                     {
@@ -198,19 +201,19 @@ impl Artwork {
 }
 
 async fn youtube_details(
-    track: capsule::providers::youtube::Track,
-    service: Option<std::sync::Arc<capsule::covers::Service>>,
+    track: godzee_music::providers::youtube::Track,
+    service: Option<std::sync::Arc<godzee_music::covers::Service>>,
 ) -> Result<Details, String> {
     let native_url = if track
         .thumbnail
         .as_deref()
-        .is_some_and(capsule::providers::youtube::is_album_cover_url)
+        .is_some_and(godzee_music::providers::youtube::is_album_cover_url)
     {
         None
     } else {
         tokio::time::timeout(
             std::time::Duration::from_secs(4),
-            capsule::providers::youtube::album_cover(&track.id),
+            godzee_music::providers::youtube::album_cover(&track.id),
         )
         .await
         .ok()
@@ -241,8 +244,8 @@ async fn youtube_details(
 }
 
 async fn resolve_catalog(
-    track: &capsule::providers::youtube::Track,
-    service: Option<std::sync::Arc<capsule::covers::Service>>,
+    track: &godzee_music::providers::youtube::Track,
+    service: Option<std::sync::Arc<godzee_music::covers::Service>>,
 ) -> Option<Sleeve> {
     let service = service?;
     let artist = track.artist.trim().trim_end_matches(" - Topic");
@@ -259,7 +262,7 @@ async fn resolve_catalog(
 
 pub(super) fn youtube_cover(
     client: &CoverClient,
-    track: &capsule::providers::youtube::Track,
+    track: &godzee_music::providers::youtube::Track,
     side: u32,
 ) -> Result<Option<Handle>, String> {
     Ok(youtube_sleeve(client, track, None, side)?.map(|art| art.cover))
@@ -267,7 +270,7 @@ pub(super) fn youtube_cover(
 
 fn youtube_sleeve(
     client: &CoverClient,
-    track: &capsule::providers::youtube::Track,
+    track: &godzee_music::providers::youtube::Track,
     album_cover: Option<&str>,
     side: u32,
 ) -> Result<Option<Sleeve>, String> {
@@ -315,7 +318,7 @@ fn remote_sleeve(client: &CoverClient, url: &str, side: u32) -> Result<Option<Sl
         .take(MAX_BYTES as u64 + 1)
         .read_to_end(&mut bytes)
         .map_err(|e| e.to_string())?;
-    let album_url = capsule::covers::is_valid_for_discord(url).then_some(url);
+    let album_url = godzee_music::covers::is_valid_for_discord(url).then_some(url);
     Ok(decode_sleeve(&bytes, side, true, album_url))
 }
 
@@ -336,7 +339,7 @@ fn decode_sleeve(
     if bytes.len() > MAX_BYTES {
         return None;
     }
-    let source = capsule::covers::processor::decode_bytes(bytes)?;
+    let source = godzee_music::covers::processor::decode_bytes(bytes)?;
     Some(make_sleeve(source, side, letterboxed, album_url))
 }
 
@@ -409,7 +412,7 @@ fn content_bounds(source: &image::DynamicImage) -> (u32, u32, u32, u32) {
 }
 
 pub(super) fn image_file(path: &Path, side: u32) -> Option<Handle> {
-    let source = capsule::covers::processor::decode_file(path, MAX_BYTES)?;
+    let source = godzee_music::covers::processor::decode_file(path, MAX_BYTES)?;
     Some(make_sleeve(source, side, false, None).cover)
 }
 
@@ -424,7 +427,7 @@ fn folder_art(dir: &Path, side: u32) -> Option<Sleeve> {
     ]
     .iter()
     .find_map(|name| {
-        let source = capsule::covers::processor::decode_file(&dir.join(name), MAX_BYTES)?;
+        let source = godzee_music::covers::processor::decode_file(&dir.join(name), MAX_BYTES)?;
         Some(make_sleeve(source, side, false, None))
     })
 }
@@ -625,7 +628,7 @@ mod youtube_art_tests {
     #[test]
     #[ignore = "requires YouTube artwork network"]
     fn youtube_thumbnail_fallback_loads_without_metadata_url() {
-        let track = capsule::providers::youtube::Track {
+        let track = godzee_music::providers::youtube::Track {
             id: "V_Ydoe4Q-Gg".to_owned().try_into().unwrap(),
             title: "Weird Fishes".into(),
             artist: "Radiohead".into(),

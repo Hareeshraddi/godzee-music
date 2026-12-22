@@ -67,7 +67,7 @@ impl DecoderPool {
         for _ in 0..2 {
             let work = pool.state.clone();
             thread::Builder::new()
-                .name("capsule-decoder".into())
+                .name("godzee-decoder".into())
                 .spawn(move || run(&work))?;
         }
         Ok(pool)

@@ -77,7 +77,7 @@ pub(super) fn control<'a, M: Clone + 'a>(
 }
 
 pub(super) fn save_button<'a>(
-    track: impl Fn() -> capsule::library::playlists::SavedTrack + 'a,
+    track: impl Fn() -> godzee_music::library::playlists::SavedTrack + 'a,
 ) -> Element<'a, Message> {
     control_face(
         icon!("playlist-add"),
@@ -342,7 +342,7 @@ impl App {
         .style(material::tooltip);
         let header = row![
             container(
-                text("capsule")
+                text("Godzee Music")
                     .size(if compact { 14 } else { 17 })
                     .font(material::HEADING)
                     .color(Color {
@@ -612,7 +612,7 @@ impl App {
         ]
         .max_width(360)
         .spacing(12);
-        if !capsule::discord::configured() {
+        if !godzee_music::discord::configured() {
             settings = settings.push(
                 text("Discord presence is not configured in this build.")
                     .size(12)

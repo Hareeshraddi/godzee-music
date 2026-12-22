@@ -1,8 +1,8 @@
 use std::{env, error::Error, fs, path::PathBuf, process::Command};
 
 fn main() -> Result<(), Box<dyn Error>> {
-    println!("cargo:rerun-if-changed=assets/capsule.rc");
-    println!("cargo:rerun-if-changed=assets/capsule.ico");
+    println!("cargo:rerun-if-changed=assets/godzee-music.rc");
+    println!("cargo:rerun-if-changed=assets/godzee-music.ico");
     println!("cargo:rerun-if-env-changed=RC");
     println!("cargo:rerun-if-env-changed=WindowsSdkDir");
     if env::var("CARGO_CFG_TARGET_OS")? != "windows" {
@@ -13,18 +13,18 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
     let root = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").ok_or("Missing crate directory")?);
     let output = PathBuf::from(env::var_os("OUT_DIR").ok_or("Missing build output directory")?)
-        .join("capsule.res");
+        .join("godzee-music.res");
     let status = Command::new(resource_compiler()?)
         .arg("/nologo")
         .arg("/fo")
         .arg(&output)
-        .arg("capsule.rc")
+        .arg("godzee-music.rc")
         .current_dir(root.join("assets"))
         .status()?;
     if !status.success() {
         return Err("Windows icon compilation failed.".into());
     }
-    println!("cargo:rustc-link-arg-bin=capsule={}", output.display());
+    println!("cargo:rustc-link-arg-bin=godzee-music={}", output.display());
     Ok(())
 }
 

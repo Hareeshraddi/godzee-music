@@ -57,7 +57,7 @@ fn playlist_scrollbar_stops_above_the_dock() -> anyhow::Result<()> {
         }
     }
     let dir = tempfile::tempdir()?;
-    let store = capsule::library::playlists::Store::open(dir.path())?;
+    let store = godzee_music::library::playlists::Store::open(dir.path())?;
     let contents = store.create("Long playlist", &vec![SavedTrack::StereoCheck; 120])?;
     let mut app = App::new(
         Theme::Dark,
@@ -128,7 +128,7 @@ async fn device_discovery_is_deferred_until_after_the_boot_task_is_returned() ->
 
 #[test]
 fn playlist_picker_keeps_browsing_and_ignores_results_from_a_closed_picker() -> anyhow::Result<()> {
-    use capsule::library::playlists::Store;
+    use godzee_music::library::playlists::Store;
     let dir = tempfile::tempdir()?;
     let store = Store::open(dir.path())?;
     let list = store.create("Evening", &[])?;
@@ -193,7 +193,7 @@ fn queue_transport_on_device() -> Result<(), AudioError> {
         Theme::Dark,
         Player::new()?,
         std::iter::empty(),
-        vec![capsule::audio::OutputDevice::System],
+        vec![godzee_music::audio::OutputDevice::System],
     );
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("assets/stereo-check.wav");
     let _ = app.update(Message::Volume(0));
@@ -250,7 +250,7 @@ async fn drive(app: &mut App, task: Task<Message>) {
 #[test]
 #[ignore = "requires an audio output device"]
 fn reopened_library_plays_album_without_picking_files() -> anyhow::Result<()> {
-    use capsule::library::Library;
+    use godzee_music::library::Library;
     use std::fs;
     let runtime = tokio::runtime::Builder::new_current_thread().build()?;
     let temp = tempfile::tempdir()?;
@@ -268,7 +268,7 @@ fn reopened_library_plays_album_without_picking_files() -> anyhow::Result<()> {
         Theme::Dark,
         Player::new()?,
         std::iter::empty(),
-        vec![capsule::audio::OutputDevice::System],
+        vec![godzee_music::audio::OutputDevice::System],
     );
     let task = first.update(Message::Library(library::Msg::Opened(Ok(db))));
     runtime.block_on(drive(&mut first, task));
@@ -279,7 +279,7 @@ fn reopened_library_plays_album_without_picking_files() -> anyhow::Result<()> {
         Theme::Dark,
         Player::new()?,
         std::iter::empty(),
-        vec![capsule::audio::OutputDevice::System],
+        vec![godzee_music::audio::OutputDevice::System],
     );
     let db = Library::open(&data)?;
     let task = app.update(Message::Library(library::Msg::Opened(Ok(db))));
@@ -318,7 +318,7 @@ fn reopened_library_plays_album_without_picking_files() -> anyhow::Result<()> {
 #[test]
 #[ignore = "requires an audio output device"]
 fn global_search_plays_latest_query_and_restores_previous_screen() -> anyhow::Result<()> {
-    use capsule::library::Library;
+    use godzee_music::library::Library;
     use search::Msg;
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
@@ -338,7 +338,7 @@ fn global_search_plays_latest_query_and_restores_previous_screen() -> anyhow::Re
         Theme::Dark,
         Player::new()?,
         std::iter::empty(),
-        vec![capsule::audio::OutputDevice::System],
+        vec![godzee_music::audio::OutputDevice::System],
     );
     let task = app.update(Message::Library(library::Msg::Opened(Ok(db))));
     runtime.block_on(drive(&mut app, task));
@@ -404,7 +404,7 @@ fn palette_backdrop_dismisses_without_activating_sidebar() -> anyhow::Result<()>
         Theme::Dark,
         Player::new()?,
         std::iter::empty(),
-        vec![capsule::audio::OutputDevice::System],
+        vec![godzee_music::audio::OutputDevice::System],
     );
     let _ = app.update(Message::ShowSettings);
     let _ = app.update(Message::Search(search::Msg::Open));
@@ -438,7 +438,7 @@ fn palette_backdrop_dismisses_without_activating_sidebar() -> anyhow::Result<()>
 #[test]
 #[ignore = "requires an audio output device"]
 fn saved_playlist_reopens_and_plays_in_edited_order() -> anyhow::Result<()> {
-    use capsule::library::{
+    use godzee_music::library::{
         Library,
         playlists::{Edit, Store},
     };
@@ -464,7 +464,7 @@ fn saved_playlist_reopens_and_plays_in_edited_order() -> anyhow::Result<()> {
         Theme::Dark,
         Player::new()?,
         std::iter::empty(),
-        vec![capsule::audio::OutputDevice::System],
+        vec![godzee_music::audio::OutputDevice::System],
     );
     send(&mut app, Message::Volume(0));
     send(
@@ -535,7 +535,7 @@ fn saved_playlist_reopens_and_plays_in_edited_order() -> anyhow::Result<()> {
         Theme::Dark,
         Player::new()?,
         std::iter::empty(),
-        vec![capsule::audio::OutputDevice::System],
+        vec![godzee_music::audio::OutputDevice::System],
     );
     send(&mut reopened, Message::Volume(0));
     let db = Store::open(&data)?;
@@ -573,7 +573,7 @@ fn saved_playlist_reopens_and_plays_in_edited_order() -> anyhow::Result<()> {
 #[test]
 #[ignore = "requires an audio output device"]
 fn moved_playlist_track_is_skipped_and_restored_on_replay() -> anyhow::Result<()> {
-    use capsule::library::playlists::Store;
+    use godzee_music::library::playlists::Store;
     let temp = tempfile::tempdir()?;
     let mut tracks = Vec::new();
     for title in ["First", "Middle", "Last"] {
@@ -595,7 +595,7 @@ fn moved_playlist_track_is_skipped_and_restored_on_replay() -> anyhow::Result<()
         Theme::Dark,
         Player::new()?,
         std::iter::empty(),
-        vec![capsule::audio::OutputDevice::System],
+        vec![godzee_music::audio::OutputDevice::System],
     );
     let _ = app.update(Message::Volume(0));
     let _ = app.update(Message::Playlists(playlists::Msg::Listed(Ok((
@@ -634,7 +634,7 @@ fn unavailable_ends_of_queue_and_replay() -> anyhow::Result<()> {
         Theme::Dark,
         Player::new()?,
         std::iter::empty(),
-        vec![capsule::audio::OutputDevice::System],
+        vec![godzee_music::audio::OutputDevice::System],
     );
     let _ = app.update(Message::Volume(0));
     let file = || QueueItem::Direct(Source::File(missing.clone()));
@@ -669,7 +669,7 @@ fn dock_shuffle_restores_order_and_repeat_loops() -> anyhow::Result<()> {
         Theme::Dark,
         Player::new()?,
         std::iter::empty(),
-        vec![capsule::audio::OutputDevice::System],
+        vec![godzee_music::audio::OutputDevice::System],
     );
     let _ = app.update(Message::Volume(0));
     app.queue = ["a", "b", "c", "d"]
@@ -706,7 +706,7 @@ fn listening_view_and_duration_follow_available_track_data() -> anyhow::Result<(
         Theme::Dark,
         Player::new()?,
         std::iter::empty(),
-        vec![capsule::audio::OutputDevice::System],
+        vec![godzee_music::audio::OutputDevice::System],
     );
     app.queue = [QueueItem::Direct(Source::StereoCheck)]
         .into_iter()
@@ -749,7 +749,7 @@ fn dragging_the_playback_bar_seeks_the_paused_track() -> anyhow::Result<()> {
         Theme::Dark,
         Player::new()?,
         std::iter::empty(),
-        vec![capsule::audio::OutputDevice::System],
+        vec![godzee_music::audio::OutputDevice::System],
     );
     let _ = app.update(Message::Volume(0));
     app.load([QueueItem::Direct(Source::StereoCheck)]);
@@ -806,7 +806,7 @@ fn opacity_drag_continues_across_the_opaque_endpoint() -> anyhow::Result<()> {
         Theme::Dark,
         Player::new()?,
         std::iter::empty(),
-        vec![capsule::audio::OutputDevice::System],
+        vec![godzee_music::audio::OutputDevice::System],
     );
     let _ = app.update(Message::ShowSettings);
     app.appearance = material::Appearance::DARK;
@@ -876,7 +876,7 @@ fn context_menu_enqueues_without_restarting_playback() -> anyhow::Result<()> {
         Theme::Dark,
         Player::new()?,
         std::iter::empty(),
-        vec![capsule::audio::OutputDevice::System],
+        vec![godzee_music::audio::OutputDevice::System],
     );
     app.volume = 0;
     app.load([QueueItem::Direct(Source::StereoCheck)]);
@@ -944,7 +944,7 @@ fn sidebar_and_empty_queue_toggle_through_visible_buttons() -> anyhow::Result<()
         Theme::Dark,
         Player::new()?,
         std::iter::empty(),
-        vec![capsule::audio::OutputDevice::System],
+        vec![godzee_music::audio::OutputDevice::System],
     );
     app.appearance = material::Appearance::default();
     let mut renderer = iced::futures::executor::block_on(iced::Renderer::new(
@@ -1013,7 +1013,7 @@ fn youtube_search_enters_queue_and_seeks() -> anyhow::Result<()> {
         Theme::Dark,
         Player::new()?,
         std::iter::empty(),
-        vec![capsule::audio::OutputDevice::System],
+        vec![godzee_music::audio::OutputDevice::System],
     );
     app.volume = 0;
     let _ = app.update(Message::Search(search::Msg::Open));
@@ -1056,8 +1056,8 @@ fn youtube_search_enters_queue_and_seeks() -> anyhow::Result<()> {
 #[test]
 fn failed_youtube_open_reports_the_stream_error() -> anyhow::Result<()> {
     struct RejectedStream;
-    impl capsule::audio::AudioSource for RejectedStream {
-        fn open_media(&self) -> Result<Box<dyn capsule::audio::MediaSource>, AudioError> {
+    impl godzee_music::audio::AudioSource for RejectedStream {
+        fn open_media(&self) -> Result<Box<dyn godzee_music::audio::MediaSource>, AudioError> {
             Err(std::io::Error::other("Audio server returned HTTP 403").into())
         }
     }
@@ -1065,10 +1065,10 @@ fn failed_youtube_open_reports_the_stream_error() -> anyhow::Result<()> {
         Theme::Dark,
         Player::new()?,
         std::iter::empty(),
-        vec![capsule::audio::OutputDevice::System],
+        vec![godzee_music::audio::OutputDevice::System],
     );
     app.queue = [QueueItem::Direct(Source::YouTube(
-        capsule::providers::youtube::Track {
+        godzee_music::providers::youtube::Track {
             id: "Ve-rxwKuqtI"
                 .to_owned()
                 .try_into()
@@ -1117,7 +1117,7 @@ fn collapsed_sidebar_keeps_navigation_actions_accessible() -> anyhow::Result<()>
         Theme::Dark,
         Player::new()?,
         std::iter::empty(),
-        vec![capsule::audio::OutputDevice::System],
+        vec![godzee_music::audio::OutputDevice::System],
     );
     app.sidebar_expanded = false;
     app.motion.rail.jump(0.);
@@ -1171,7 +1171,7 @@ fn vertical_volume_popup_works_at_normal_and_minimum_widths() -> anyhow::Result<
         Theme::Dark,
         Player::new()?,
         std::iter::empty(),
-        vec![capsule::audio::OutputDevice::System],
+        vec![godzee_music::audio::OutputDevice::System],
     );
     let mut renderer = iced::futures::executor::block_on(iced::Renderer::new(
         iced::Font::DEFAULT,
@@ -1318,7 +1318,7 @@ fn dock_adds_the_current_track_to_a_playlist() -> anyhow::Result<()> {
         Theme::Dark,
         Player::new()?,
         std::iter::empty(),
-        vec![capsule::audio::OutputDevice::System],
+        vec![godzee_music::audio::OutputDevice::System],
     );
     let mut renderer = iced::futures::executor::block_on(iced::Renderer::new(
         iced::Font::DEFAULT,
@@ -1370,7 +1370,7 @@ fn dock_adds_the_current_track_to_a_playlist() -> anyhow::Result<()> {
 
 #[test]
 fn presence_snapshot_excludes_imported_tracks() {
-    use capsule::imports::model::{ImportedTrack, Metadata, Origin, Platform};
+    use godzee_music::imports::model::{ImportedTrack, Metadata, Origin, Platform};
     for platform in [
         Platform::Spotify,
         Platform::AppleMusic,
@@ -1402,7 +1402,7 @@ fn presence_snapshot_excludes_imported_tracks() {
 
 #[test]
 fn presence_snapshot_uses_youtube_metadata_and_direct_artwork() {
-    let track = capsule::providers::youtube::Track {
+    let track = godzee_music::providers::youtube::Track {
         id: "V_Ydoe4Q-Gg".to_owned().try_into().expect("video id"),
         title: "Video title".into(),
         artist: "Uploader".into(),
@@ -1718,7 +1718,7 @@ fn mini_player_controls_emit_the_shared_actions() -> anyhow::Result<()> {
     app.queue.select(1);
     app.artwork.details = Some(artwork::Details {
         title: Some("Stereo check".into()),
-        artist: Some("Capsule".into()),
+        artist: Some("Godzee Music".into()),
         duration: Some(Duration::from_secs(180)),
         ..Default::default()
     });

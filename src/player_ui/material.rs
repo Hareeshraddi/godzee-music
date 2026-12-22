@@ -112,7 +112,7 @@ impl Appearance {
     }
 
     pub(super) fn load() -> Self {
-        capsule::library::data_dir()
+        godzee_music::library::data_dir()
             .ok()
             .map_or_else(Self::default, |dir| Self::read(&dir))
     }

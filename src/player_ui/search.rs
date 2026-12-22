@@ -1,5 +1,5 @@
 use super::{App, Message, QueueItem, context, dock, library::background, material};
-use capsule::library::{Library, playlists::SavedTrack};
+use godzee_music::library::{Library, playlists::SavedTrack};
 use iced::{
     Element, Fill, Subscription, Task,
     keyboard::{self, Key, key::Named},
@@ -121,7 +121,7 @@ impl Pane {
     fn lookup(
         &mut self,
         db: Option<&Library>,
-        youtube: Arc<capsule::providers::youtube::Youtube>,
+        youtube: Arc<godzee_music::providers::youtube::Youtube>,
     ) -> Task<Message> {
         if self.lookup_state != Lookup::Idle || self.query.trim().is_empty() {
             return Task::none();

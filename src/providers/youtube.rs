@@ -148,7 +148,7 @@ fn tools_dir() -> Result<PathBuf, Error> {
         .map_err(|e| Error::Unavailable(e.to_string()))
 }
 fn binary() -> Result<PathBuf, Error> {
-    if let Some(path) = std::env::var_os("CAPSULE_YTDLP") {
+    if let Some(path) = std::env::var_os("GODZEE_YTDLP") {
         return Ok(path.into());
     }
     let name = if cfg!(windows) {
@@ -176,9 +176,9 @@ impl Youtube {
         let _guard = self.install.lock().await;
         let path = binary()?;
         if !path.is_file() {
-            if std::env::var_os("CAPSULE_YTDLP").is_some() {
+            if std::env::var_os("GODZEE_YTDLP").is_some() {
                 return Err(Error::Unavailable(
-                    "CAPSULE_YTDLP points to a missing executable".into(),
+                    "GODZEE_YTDLP points to a missing executable".into(),
                 ));
             }
             let dir = tools_dir()?;

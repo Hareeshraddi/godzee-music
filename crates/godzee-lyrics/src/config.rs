@@ -362,7 +362,7 @@ mod tests {
     async fn missing_credentials_and_bad_response_types_are_not_lyrics() {
         let mut config:ApiConfig=serde_json::from_value(serde_json::json!({
             "version":1,"id":"custom-test","name":"Test","endpoint":"https://example.invalid/lyrics",
-            "headers":{"Authorization":{"env":"CAPSULE_LYRICS_TEST_MISSING_SECRET_482341","prefix":"Bearer "}},
+            "headers":{"Authorization":{"env":"GODZEE_LYRICS_TEST_MISSING_SECRET_482341","prefix":"Bearer "}},
             "response":{"title":"/title","artist":"/artist","plain":"/lyrics"}
         })).unwrap();
         let http = Arc::new(crate::provider_tests::Fixtures::new(vec![

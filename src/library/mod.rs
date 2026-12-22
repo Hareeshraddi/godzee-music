@@ -69,9 +69,9 @@ pub struct AlbumPage {
 const PAGE_SIZE: usize = 30;
 
 pub fn data_dir() -> Result<PathBuf, LibraryError> {
-    std::env::var_os("CAPSULE_DATA_DIR")
+    std::env::var_os("GODZEE_DATA_DIR")
         .map(PathBuf::from)
-        .or_else(|| dirs::data_local_dir().map(|dir| dir.join("Capsule").join("v2")))
+        .or_else(|| dirs::data_local_dir().map(|dir| dir.join("Godzee Music").join("v2")))
         .ok_or(LibraryError::NoDataDirectory)
 }
 

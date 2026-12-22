@@ -3,7 +3,7 @@ use discord_rich_presence::activity::{
 };
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-const CAPSULE_URL: &str = "https://github.com/getcapsule/reimagined/releases";
+const GODZEE_URL: &str = "https://github.com/getcapsule/reimagined/releases";
 const MAX_TEXT: usize = 128;
 const MAX_URL: usize = 512;
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -58,7 +58,7 @@ pub fn activity(now: &NowPlaying, at: SystemTime) -> Activity<'static> {
         .status_display_type(StatusDisplayType::State)
         .details(title)
         .state(state_line(now, &artist))
-        .buttons(vec![Button::new("Get capsule", CAPSULE_URL)])
+        .buttons(vec![Button::new("Get Godzee Music", GODZEE_URL)])
         .timestamps(timestamps(now, at));
     if let Some(artwork) = artwork_url(now.track.artwork.as_deref()) {
         let mut assets = Assets::new().large_image(artwork.to_owned());
@@ -187,8 +187,8 @@ mod tests {
         assert_eq!(
             value["buttons"],
             json!([{
-                "label": "Get capsule",
-                "url": CAPSULE_URL
+                "label": "Get Godzee Music",
+                "url": GODZEE_URL
             }])
         );
     }
@@ -304,7 +304,7 @@ mod tests {
     }
 
     #[test]
-    fn local_track_keeps_only_the_get_capsule_button() {
+    fn local_track_keeps_only_the_get_godzee_music_button() {
         let mut song = track();
         song.artwork = None;
         song.album = None;
@@ -322,7 +322,7 @@ mod tests {
         );
         assert_eq!(
             value["buttons"],
-            json!([{ "label": "Get capsule", "url": CAPSULE_URL }])
+            json!([{ "label": "Get Godzee Music", "url": GODZEE_URL }])
         );
         assert_eq!(value["buttons"].as_array().map(Vec::len), Some(1));
         assert_eq!(value["state"], json!("Paused - Radiohead"));

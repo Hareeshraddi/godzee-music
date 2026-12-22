@@ -171,7 +171,7 @@ impl Player {
         let shared = commands.clone();
         let decoders = DecoderPool::new()?;
         thread::Builder::new()
-            .name("capsule-audio".into())
+            .name("godzee-audio".into())
             .spawn(move || worker(inbox, &shared, decoders))?;
         Ok(Self { commands, wake })
     }

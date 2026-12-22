@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
-Name=Capsule
+Name=Godzee Music
 Comment=Play your music
-Exec=capsule
-Icon=capsule
+Exec=godzee-music
+Icon=godzee-music
 Terminal=false
 Categories=AudioVideo;Audio;Player;
-StartupWMClass=capsule
+StartupWMClass=godzee-music

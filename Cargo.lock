@@ -665,77 +665,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "capsule"
-version = "1.5.3"
-dependencies = [
- "anyhow",
- "base64 0.22.1",
- "capsule-covers",
- "capsule-lyrics",
- "cpal",
- "dirs",
- "discord-rich-presence",
- "fastrand",
- "futures-util",
- "iced",
- "iced_glass",
- "iced_runtime",
- "image 0.24.9",
- "lofty",
- "log",
- "raw-window-handle",
- "reqwest",
- "rfd",
- "ringbuf",
- "rubato",
- "rusqlite",
- "serde",
- "serde_json",
- "symphonia",
- "symphonia-adapter-libopus",
- "tempfile",
- "thiserror 2.0.21",
- "tiny-skia",
- "tokio",
- "url",
- "walkdir",
- "windows-sys 0.61.2",
- "yt-dlp",
- "zip",
-]
-
-[[package]]
-name = "capsule-covers"
-version = "0.1.0"
-dependencies = [
- "image 0.24.9",
- "reqwest",
- "rusqlite",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
- "url",
-]
-
-[[package]]
-name = "capsule-lyrics"
-version = "0.1.0"
-dependencies = [
- "base64 0.22.1",
- "icu_normalizer",
- "reqwest",
- "rusqlite",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
- "time",
- "tokio",
-]
-
-[[package]]
 name = "cc"
 version = "1.11.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1896,6 +1825,77 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2c4ee00b289aba7a9e5306d57c2d05499b2e5dc427f84ac708bd2c090212cf3e"
 dependencies = [
  "gl_generator",
+]
+
+[[package]]
+name = "godzee-covers"
+version = "0.1.0"
+dependencies = [
+ "image 0.24.9",
+ "reqwest",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "url",
+]
+
+[[package]]
+name = "godzee-lyrics"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "icu_normalizer",
+ "reqwest",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "time",
+ "tokio",
+]
+
+[[package]]
+name = "godzee-music"
+version = "1.5.3"
+dependencies = [
+ "anyhow",
+ "base64 0.22.1",
+ "cpal",
+ "dirs",
+ "discord-rich-presence",
+ "fastrand",
+ "futures-util",
+ "godzee-covers",
+ "godzee-lyrics",
+ "iced",
+ "iced_glass",
+ "iced_runtime",
+ "image 0.24.9",
+ "lofty",
+ "log",
+ "raw-window-handle",
+ "reqwest",
+ "rfd",
+ "ringbuf",
+ "rubato",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "symphonia",
+ "symphonia-adapter-libopus",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tiny-skia",
+ "tokio",
+ "url",
+ "walkdir",
+ "windows-sys 0.61.2",
+ "yt-dlp",
+ "zip",
 ]
 
 [[package]]

@@ -50,7 +50,7 @@ impl ReadAhead {
         let (commands, inbox) = mpsc::channel();
         let (sender, chunks) = mpsc::sync_channel(2);
         let worker = thread::Builder::new()
-            .name("capsule-stream-buffer".into())
+            .name("godzee-stream-buffer".into())
             .spawn(move || prefetch(source, position, inbox, sender))?;
         Ok(Self {
             commands,

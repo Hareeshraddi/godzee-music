@@ -1,5 +1,5 @@
 use super::{App, Message, QueueItem, Source, Transport};
-use capsule::{
+use godzee_music::{
     audio::YouTubeSource,
     imports::model::Metadata,
     providers::youtube::{RadioCursor, RadioPage, RadioSeed, VideoId},
@@ -72,7 +72,7 @@ fn normalize(value: &str) -> String {
 impl Autoplay {
     pub(super) fn load() -> Self {
         Self {
-            enabled: capsule::library::data_dir().is_ok_and(|dir| read_preference(&dir)),
+            enabled: godzee_music::library::data_dir().is_ok_and(|dir| read_preference(&dir)),
             ..Self::default()
         }
     }
@@ -80,7 +80,7 @@ impl Autoplay {
     pub(super) fn set_enabled(&mut self, enabled: bool) {
         self.enabled = enabled;
         self.reset();
-        self.preference_error = capsule::library::data_dir()
+        self.preference_error = godzee_music::library::data_dir()
             .map_err(|error| error.to_string())
             .and_then(|dir| save_preference(&dir, enabled).map_err(|error| error.to_string()))
             .err();
@@ -370,7 +370,7 @@ fn save_preference(dir: &Path, enabled: bool) -> std::io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use capsule::{
+    use godzee_music::{
         audio::{OutputDevice, Player},
         library::playlists::SavedTrack,
         providers::youtube::Track,

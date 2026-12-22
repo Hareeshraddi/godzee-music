@@ -2,7 +2,7 @@ use super::{
     dock, material,
     motion::{Control, Motion, Spring, visual},
 };
-use capsule::lyrics::{Lyrics, Mode, PlaybackId, State, Track, TrackKey};
+use godzee_music::lyrics::{Lyrics, Mode, PlaybackId, State, Track, TrackKey};
 use iced::{
     Element, Length, Task,
     widget::{
@@ -511,7 +511,7 @@ impl Pane {
                     )
                     .map_or(result.provider.as_str(), |choice| choice.name.as_str());
                 let mut credit = format!("Lyrics from {name}");
-                if result.freshness == capsule::lyrics::Freshness::Stale {
+                if result.freshness == godzee_music::lyrics::Freshness::Stale {
                     credit.push_str(" (cached, offline)");
                 }
                 if *searching_synced {

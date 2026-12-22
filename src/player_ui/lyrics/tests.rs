@@ -27,7 +27,7 @@ fn manual_scroll_cancels_outstanding_follow_and_restarts_from_viewport() {
     assert_eq!(pane.scrolling.spring.value(), 120.);
     assert!(pane.animating());
 }
-use capsule::lyrics::{Cache, Candidate, Provider, ProviderFuture, ProviderId, Service};
+use godzee_music::lyrics::{Cache, Candidate, Provider, ProviderFuture, ProviderId, Service};
 
 #[test]
 fn online_lookup_uses_explicit_artist_titles_without_erasing_recording_versions() {
@@ -210,7 +210,7 @@ async fn pane_follows_playback_and_ignores_old_track_snapshots() {
 #[tokio::test]
 async fn current_player_opens_lyrics_for_current_track_and_clears_on_stop() {
     use crate::player_ui::{App, Message, QueueItem, Transport};
-    use capsule::audio::{OutputDevice, Player, Source};
+    use godzee_music::audio::{OutputDevice, Player, Source};
     let (_directory, controller) = controller().await;
     let mut app = App::new(
         iced::Theme::Dark,
@@ -220,7 +220,7 @@ async fn current_player_opens_lyrics_for_current_track_and_clears_on_stop() {
     );
     app.lyrics.engine = Some(Arc::clone(&controller));
     app.queue = [QueueItem::Direct(Source::YouTube(
-        capsule::providers::youtube::Track {
+        godzee_music::providers::youtube::Track {
             id: "dQw4w9WgXcQ".to_owned().try_into().unwrap(),
             title: "Song".into(),
             artist: "Artist".into(),
@@ -267,7 +267,7 @@ async fn current_player_opens_lyrics_for_current_track_and_clears_on_stop() {
 #[test]
 fn untagged_local_paths_are_not_used_as_remote_lookup_metadata() {
     use crate::player_ui::{App, QueueItem, artwork};
-    use capsule::audio::{OutputDevice, Player, Source};
+    use godzee_music::audio::{OutputDevice, Player, Source};
     let mut app = App::new(
         iced::Theme::Dark,
         Player::new().unwrap(),
@@ -283,7 +283,7 @@ fn untagged_local_paths_are_not_used_as_remote_lookup_metadata() {
     assert!(query.title.is_empty());
     assert!(query.artist.is_empty());
     assert!(!query.key.as_str().contains("Private"));
-    app.queue = [QueueItem::Indexed(capsule::library::Track {
+    app.queue = [QueueItem::Indexed(godzee_music::library::Track {
         path: "C:/Private Music/not-a-tagged-song.flac".into(),
         title: "not-a-tagged-song".into(),
         artist: "Unknown artist".into(),
@@ -306,7 +306,7 @@ fn untagged_local_paths_are_not_used_as_remote_lookup_metadata() {
 #[test]
 fn word_animation_uses_exact_starts_and_rewinds_without_inventing_timing() {
     let lyrics =
-        capsule::lyrics::parse_lrc("[offset:100]\n[00:01.00]<00:01.00>First <00:02.00>second")
+        godzee_music::lyrics::parse_lrc("[offset:100]\n[00:01.00]<00:01.00>First <00:02.00>second")
             .unwrap();
     let word = &lyrics.lines()[0].words[1];
     assert_eq!(
@@ -336,16 +336,16 @@ fn word_animation_uses_exact_starts_and_rewinds_without_inventing_timing() {
     };
     assert!(!pane.animating());
     pane.receiver_state = Some(State::Ready {
-        result: capsule::lyrics::ResultLyrics {
+        result: godzee_music::lyrics::ResultLyrics {
             provider: ProviderId::new("fixture").unwrap(),
-            document: capsule::lyrics::Document {
+            document: godzee_music::lyrics::Document {
                 title: "Song".into(),
                 artist: "Artist".into(),
                 album: None,
                 duration_ms: Some(10000),
                 lyrics: Lyrics::Synced(lyrics),
             },
-            freshness: capsule::lyrics::Freshness::Fresh,
+            freshness: godzee_music::lyrics::Freshness::Fresh,
         },
         searching_synced: false,
     });

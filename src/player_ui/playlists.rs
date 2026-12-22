@@ -1,5 +1,5 @@
 use super::library::background;
-use capsule::library::{
+use godzee_music::library::{
     LibraryError,
     playlists::{Contents, Edit, Playlist, PlaylistId, SavedTrack, Store},
 };
@@ -58,7 +58,7 @@ mod tests {
     #[tokio::test]
     async fn import_preview_saves_every_occurrence_and_keeps_preview_on_duplicate_name()
     -> anyhow::Result<()> {
-        use capsule::imports::{
+        use godzee_music::imports::{
             ImportedCollection,
             model::{ImportedTrack, Metadata, Origin, Platform},
             urls::ContentKind,
@@ -107,23 +107,23 @@ mod tests {
         drive(&mut pane, task).await;
         assert!(pane.importer.open && pane.importer.preview.is_some() && !pane.error.is_empty());
         assert_eq!(store.list()?.len(), 1);
-        if let Some(path) = std::env::var_os("CAPSULE_UI_PREVIEW") {
+        if let Some(path) = std::env::var_os("GODZEE_UI_PREVIEW") {
             use iced_runtime::{
                 UserInterface,
                 core::{mouse, renderer::Headless},
             };
             let mut app = crate::player_ui::App::new(
                 iced::Theme::Dark,
-                capsule::audio::Player::new()?,
+                godzee_music::audio::Player::new()?,
                 std::iter::empty(),
-                vec![capsule::audio::OutputDevice::System],
+                vec![godzee_music::audio::OutputDevice::System],
             );
             let _ = pane.update(Msg::Import(import::Msg::Close));
             let task = pane.update(Msg::List);
             drive(&mut pane, task).await;
             app.playlists = pane;
             app.screen = crate::player_ui::Screen::Playlists;
-            match std::env::var("CAPSULE_UI_PREVIEW_SCREEN").as_deref() {
+            match std::env::var("GODZEE_UI_PREVIEW_SCREEN").as_deref() {
                 Ok("settings") => app.screen = crate::player_ui::Screen::Settings,
                 Ok("audio") => app.screen = crate::player_ui::Screen::Audio,
                 _ => {}
@@ -390,7 +390,7 @@ impl Pane {
                         self.covers.retain(|key, _| jobs.contains_key(key));
                         let client = Arc::new(super::artwork::CoverClient::default());
                         let slots = Arc::new(tokio::sync::Semaphore::new(4));
-                        let cancel = capsule::imports::Cancellation::default();
+                        let cancel = godzee_music::imports::Cancellation::default();
                         let tasks = jobs
                             .into_iter()
                             .filter(|(key, _)| !self.covers.contains_key(key))
@@ -406,7 +406,7 @@ impl Pane {
                                             Ok(_permit) => {
                                                 let url = match imported {
                                                     Some(track) => {
-                                                        capsule::imports::artwork_url(
+                                                        godzee_music::imports::artwork_url(
                                                             &track, &cancel,
                                                         )
                                                         .await

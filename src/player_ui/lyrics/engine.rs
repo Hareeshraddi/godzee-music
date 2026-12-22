@@ -1,4 +1,4 @@
-use capsule::lyrics::{Http, Mode, PlaybackId, Service, SourceInfo, State, Track};
+use godzee_music::lyrics::{Http, Mode, PlaybackId, Service, SourceInfo, State, Track};
 use std::{fmt, sync::Arc};
 use tokio::sync::{mpsc, watch};
 
@@ -40,14 +40,14 @@ impl Drop for Controller {
 
 impl Controller {
     pub(super) async fn open() -> Result<Arc<Self>, String> {
-        let directory = capsule::library::data_dir().map_err(|error| error.to_string())?;
+        let directory = godzee_music::library::data_dir().map_err(|error| error.to_string())?;
         let mut service = Service::with_builtins(directory)
             .await
             .map_err(|error| error.to_string())?;
         if let Some(directory) = dirs::config_dir() {
             service
                 .reload_configs(
-                    directory.join("Capsule/lyrics/sources"),
+                    directory.join("GodzeeMusic/lyrics/sources"),
                     Arc::new(Http::new().map_err(|error| error.to_string())?),
                 )
                 .await
@@ -86,7 +86,7 @@ async fn run(
     mut commands: mpsc::UnboundedReceiver<Request>,
     sender: watch::Sender<Snapshot>,
 ) {
-    let mut active: Option<watch::Receiver<capsule::lyrics::Update>> = None;
+    let mut active: Option<watch::Receiver<godzee_music::lyrics::Update>> = None;
     let mut pending = None;
     loop {
         let request = if pending.is_some() {

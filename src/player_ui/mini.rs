@@ -1,6 +1,6 @@
 use super::{App, Message, QueueItem, Transport, clock, material};
 use crate::player_ui::motion::{Spring, visual};
-use capsule::audio::Source;
+use godzee_music::audio::Source;
 use iced::{
     Alignment, Border, Color, Element, Font, Length, Pixels, Point, Rectangle, Renderer, Shadow,
     Size, Task, Theme, Vector,
@@ -115,7 +115,7 @@ impl Default for Mini {
 
 impl Mini {
     pub(super) fn load() -> Self {
-        let placement = capsule::library::data_dir()
+        let placement = godzee_music::library::data_dir()
             .ok()
             .map_or_else(MiniPlacement::default, |dir| Self::read_state(&dir));
         Self {
@@ -232,7 +232,7 @@ impl Mini {
             self.saved = self.placement;
             return;
         }
-        if let Ok(dir) = capsule::library::data_dir()
+        if let Ok(dir) = godzee_music::library::data_dir()
             && Self::write_state(&dir, self.placement).is_ok()
         {
             self.saved = self.placement;
@@ -1477,7 +1477,7 @@ impl<'a> Widget<Message, Theme, Renderer> for Ellipsis<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use capsule::{
+    use godzee_music::{
         audio::{OutputDevice, Player},
         imports::model::{ImportedTrack, Metadata, Origin, Platform},
         library::Track,
@@ -1577,7 +1577,7 @@ mod tests {
         let track = app.mini_track().expect("untagged track");
         assert_eq!(track.title, "Local Song");
         assert_eq!(track.artist, None);
-        assert_ne!(track.title, "capsule");
+        assert_ne!(track.title, "Godzee Music");
         Ok(())
     }
 

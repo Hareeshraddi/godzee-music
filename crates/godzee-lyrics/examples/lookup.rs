@@ -1,4 +1,4 @@
-use capsule_lyrics::{Lyrics, Mode, PlaybackId, ProviderId, Service, State, Track, TrackKey};
+use godzee_lyrics::{Lyrics, Mode, PlaybackId, ProviderId, Service, State, Track, TrackKey};
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {

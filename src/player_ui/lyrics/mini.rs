@@ -1,6 +1,6 @@
 use super::{Msg, Pane, word_highlight};
 use crate::player_ui::{Message, material, motion::Spring};
-use capsule::lyrics::{Lyrics, State, SyncedLyrics};
+use godzee_music::lyrics::{Lyrics, State, SyncedLyrics};
 use iced::{
     Alignment, Color, Element, Font, Length, Pixels, Point, Rectangle, Renderer, Size, Theme,
     advanced::{
@@ -424,7 +424,7 @@ mod tests {
     use super::*;
 
     fn synced_lyrics() -> SyncedLyrics {
-        capsule::lyrics::parse_lrc(
+        godzee_music::lyrics::parse_lrc(
             "[00:00.00]First line\n[00:02.00]Second line\n[00:04.50]A much longer third line that should wrap neatly inside the compact window",
         )
         .expect("fixture lyrics")
@@ -453,30 +453,30 @@ mod tests {
             State::Loading,
             State::NotFound,
             State::Ready {
-                result: capsule::lyrics::ResultLyrics {
-                    provider: capsule::lyrics::ProviderId::new("lrclib")?,
-                    document: capsule::lyrics::Document {
+                result: godzee_music::lyrics::ResultLyrics {
+                    provider: godzee_music::lyrics::ProviderId::new("lrclib")?,
+                    document: godzee_music::lyrics::Document {
                         title: "Song".into(),
                         artist: "Artist".into(),
                         album: None,
                         duration_ms: None,
                         lyrics: Lyrics::Synced(synced.clone()),
                     },
-                    freshness: capsule::lyrics::Freshness::Fresh,
+                    freshness: godzee_music::lyrics::Freshness::Fresh,
                 },
                 searching_synced: false,
             },
             State::Ready {
-                result: capsule::lyrics::ResultLyrics {
-                    provider: capsule::lyrics::ProviderId::new("lrclib")?,
-                    document: capsule::lyrics::Document {
+                result: godzee_music::lyrics::ResultLyrics {
+                    provider: godzee_music::lyrics::ProviderId::new("lrclib")?,
+                    document: godzee_music::lyrics::Document {
                         title: "Song".into(),
                         artist: "Artist".into(),
                         album: None,
                         duration_ms: None,
                         lyrics: Lyrics::Plain("Plain lyrics line".into()),
                     },
-                    freshness: capsule::lyrics::Freshness::Fresh,
+                    freshness: godzee_music::lyrics::Freshness::Fresh,
                 },
                 searching_synced: false,
             },
@@ -519,16 +519,16 @@ mod tests {
             offset_ms: 0,
             active_index: Some(1),
             receiver_state: Some(State::Ready {
-                result: capsule::lyrics::ResultLyrics {
-                    provider: capsule::lyrics::ProviderId::new("lrclib")?,
-                    document: capsule::lyrics::Document {
+                result: godzee_music::lyrics::ResultLyrics {
+                    provider: godzee_music::lyrics::ProviderId::new("lrclib")?,
+                    document: godzee_music::lyrics::Document {
                         title: "Song".into(),
                         artist: "Artist".into(),
                         album: None,
                         duration_ms: None,
                         lyrics: Lyrics::Synced(synced_lyrics()),
                     },
-                    freshness: capsule::lyrics::Freshness::Fresh,
+                    freshness: godzee_music::lyrics::Freshness::Fresh,
                 },
                 searching_synced: false,
             }),

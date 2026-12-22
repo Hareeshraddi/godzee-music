@@ -1,16 +1,15 @@
 <div align="center">
 
-# Capsule
+# Godzee Music
 
 **All your music, in one place.**
 
-[![CI/CD Status](https://img.shields.io/github/actions/workflow/status/getcapsule/reimagined/github.yml?branch=main&label=CI&labelColor=18181b&color=238636&style=flat-square&logo=githubactions&logoColor=white)](https://github.com/getcapsule/reimagined/actions)
-[![Latest Release](https://img.shields.io/github/v/release/getcapsule/reimagined?label=release&labelColor=18181b&color=1f6feb&style=flat-square&logo=github&logoColor=white)](https://github.com/getcapsule/reimagined/releases)
-[![Discord](https://img.shields.io/badge/Discord-chat-3b429f?labelColor=18181b&logo=discord&logoColor=white&style=flat-square)](https://discord.gg/77np9hVV7M)
 [![Platform Support](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-27272a?labelColor=18181b&style=flat-square&logo=linux&logoColor=white)](#)
-[![License: GPL v3](https://img.shields.io/github/license/getcapsule/reimagined?label=license&labelColor=18181b&color=3f3f46&style=flat-square&logo=gnu&logoColor=white)](https://www.gnu.org/licenses/gpl-3.0)
+[![License: GPL v3](https://img.shields.io/badge/license-GPL--3.0-3f3f46?labelColor=18181b&style=flat-square&logo=gnu&logoColor=white)](./LICENSE)
 
-Capsule is a music player built with Rust and Iced.
+Godzee Music is a music player built with Rust and Iced. It is a rebranded fork
+of [Capsule](https://github.com/getcapsule/reimagined), distributed under the
+GNU General Public License v3. See [Upstream](#upstream).
 
 [Getting Started](#getting-started) ✦ [Preview](#preview) ✦ [Architecture](#architecture) ✦ [Philosophy](#philosophy) ✦ [Key Highlights](#keypoints) ✦ [Build Yourself](#build) 
 
@@ -23,22 +22,21 @@ Capsule is a music player built with Rust and Iced.
 ## Preview 
 ![preview](./assets/preview.png)
 
-<a href="./assets/Capsule_Official_Launch_Film_1080p60.mp4">
-  <img src="./assets/Capsule_Official_Launch_preview.gif" width="720" alt="Capsule launch video preview" />
-</a>
-
 </div>
 
 ## Getting started
 
-Download a Windows or Linux build from [Releases](https://github.com/getcapsule/reimagined/releases) or the latest successful [workflow run](https://github.com/getcapsule/reimagined/actions/workflows/github.yml). Extract the archive and launch `capsule.exe` on Windows or `./capsule` on Linux.
+Build from this checkout (see [Build Yourself](#build)), or download a Windows or
+Linux build from this repository's **Releases** or latest successful **Actions**
+run. Extract the archive and launch `godzee-music.exe` on Windows or
+`./godzee-music` on Linux.
 
-Windows builds embed the Capsule icon in the executable. Linux archives include `capsule.png` and `capsule.desktop`. To add the app and its icon to your Linux application menu, run these commands from the extracted folder (ensure `~/.local/bin` is on your desktop session's PATH):
+Windows builds embed the Godzee Music icon in the executable. Linux archives include `godzee-music.png` and `godzee-music.desktop`. To add the app and its icon to your Linux application menu, run these commands from the extracted folder (ensure `~/.local/bin` is on your desktop session's PATH):
 
 ```sh
-install -Dm755 capsule "$HOME/.local/bin/capsule"
-install -Dm644 capsule.png "${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/512x512/apps/capsule.png"
-install -Dm644 capsule.desktop "${XDG_DATA_HOME:-$HOME/.local/share}/applications/capsule.desktop"
+install -Dm755 godzee-music "$HOME/.local/bin/godzee-music"
+install -Dm644 godzee-music.png "${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/512x512/apps/godzee-music.png"
+install -Dm644 godzee-music.desktop "${XDG_DATA_HOME:-$HOME/.local/share}/applications/godzee-music.desktop"
 ```
 
 1. Browse **Discover** for songs from YouTube Music, or use **Ctrl+K** to search YouTube Music songs and your local library.
@@ -48,7 +46,7 @@ install -Dm644 capsule.desktop "${XDG_DATA_HOME:-$HOME/.local/share}/application
 5. Open **Settings** to adjust glass opacity and background blur. The sidebar and queue can be shown or hidden from their buttons.
 6. Open **Lyrics** beside the volume and queue controls. Choose Automatic, LRCLIB, NetEase, or KuGou; timed lyrics follow playback, with animated word highlighting when exact timestamps are available. Other songs retain line highlighting or plain lyrics. Lyrics requests run only while this panel is open.
 
-Internet access is required for online discovery and playback. Capsule sets up yt-dlp and a JavaScript runtime when needed.
+Internet access is required for online discovery and playback. Godzee Music sets up yt-dlp and a JavaScript runtime when needed.
 
 ## Architecture
 
@@ -60,7 +58,7 @@ Internet access is required for online discovery and playback. Capsule sets up y
 | `src/providers/` | YouTube metadata, discovery, and stream resolution through the yt-dlp 1.4.6 crate. |
 | `src/library/` | Local file indexing, metadata, and saved playlists in SQLite. |
 | `src/imports/` | Public playlist metadata from Apple Music, Spotify, and SoundCloud, with pagination, cancellation, and partial-import warnings. |
-| `crates/capsule-lyrics/` | Renderer-independent lyrics engine with LRCLIB, NetEase, KuGou, custom JSON sources, and a bounded SQLite cache. Exported as `capsule::lyrics`; see its [integration guide](crates/capsule-lyrics/README.md). |
+| `crates/godzee-lyrics/` | Renderer-independent lyrics engine with LRCLIB, NetEase, KuGou, custom JSON sources, and a bounded SQLite cache. Exported as `godzee_music::lyrics`; see its [integration guide](crates/godzee-lyrics/README.md). |
 | `src/queue.rs` | Playback order, queue navigation, and shuffle. |
 | `src/player_ui/` | Iced views, iced_glass surfaces, artwork, search, and desktop window controls. |
 
@@ -68,7 +66,7 @@ YouTube audio streams directly into the playback pipeline without saving the aud
 
 ## Philosophy
 
-- **Privacy:** No Capsule telemetry. Library and playlist data stay on your device; online features connect directly to their providers.
+- **Privacy:** No Godzee Music telemetry. Library and playlist data stay on your device; online features connect directly to their providers.
 - **Efficiency:** Keep resource use low with native playback, bounded buffers, and work that runs only when needed.
 - **Modularity:** Keep playback, providers, library storage, and the interface separate.
 - **Extensibility:** Make providers and configuration straightforward to extend without rewriting the player.
@@ -101,15 +99,13 @@ sudo apt-get install --no-install-recommends -y \
   libegl1-mesa-dev libgl1-mesa-dev fonts-dejavu-core
 ```
 
-Clone and build:
+Build:
 
 ```sh
-git clone https://github.com/getcapsule/reimagined.git
-cd reimagined
-cargo build --locked --release --bin capsule
+cargo build --locked --release --bin godzee-music
 ```
 
-The executable is `target/release/capsule.exe` on Windows or `target/release/capsule` on Linux. Keep `vendor/iced_wgpu` in the checkout; Cargo uses it through a path patch.
+The executable is `target/release/godzee-music.exe` on Windows or `target/release/godzee-music` on Linux. Keep `vendor/iced_wgpu` in the checkout; Cargo uses it through a path patch.
 
 Run the checks:
 
@@ -120,3 +116,13 @@ cargo test --locked --release
 ```
 
 Tests requiring an audio output device or live YouTube access are ignored by default.
+
+<a name="upstream"></a>
+
+## Upstream
+
+Godzee Music is a fork of [Capsule](https://github.com/getcapsule/reimagined) by
+the Capsule authors, licensed under GPL-3.0. The upstream source, issue tracker,
+and release history live at <https://github.com/getcapsule/reimagined>. This fork
+changes branding and identifiers only; it keeps the upstream license and all
+copyright notices intact.

@@ -1,10 +1,10 @@
-# Capsule lyrics engine
+# Godzee Music lyrics engine
 
-Renderer-independent lyrics support, exported by the application as `capsule::lyrics`.
+Renderer-independent lyrics support, exported by the application as `godzee_music::lyrics`.
 
 The current Iced app connects this engine through `src/player_ui/lyrics.rs` and its asynchronous controller in `src/player_ui/lyrics/engine.rs`. The panel loads on demand, persists source selection, animates exact word timestamps or highlights active lines using playback position, and cancels when hidden. These UI adapters can be replaced by GPUI without changing this crate.
 
-Built-ins ship in this order: **LRCLIB, NetEase Cloud Music, KuGou**. They make direct HTTPS requests with no external runtime or Capsule server. NetEase and KuGou use unofficial endpoints and can change. Live availability must be checked in the deployment environment; fixture tests are not a live-service guarantee.
+Built-ins ship in this order: **LRCLIB, NetEase Cloud Music, KuGou**. They make direct HTTPS requests with no external runtime or Godzee Music server. NetEase and KuGou use unofficial endpoints and can change. Live availability must be checked in the deployment environment; fixture tests are not a live-service guarantee.
 
 ## GPUI integration
 
@@ -22,7 +22,7 @@ Use `sources()` for labels/enabled state. Clone `preferences()`, change source o
 
 ## Custom JSON sources
 
-The frontend chooses a configuration directory such as `<config>/Capsule/lyrics/sources`. Put JSON files there and call `reload_configs(directory, Arc<dyn Transport>).await` explicitly. `Http::new()` supplies the production transport. Alternatively construct the built-ins and configurations with a shared transport before `Service::new`. Imported sources start disabled until enabled through preferences. Existing settings are preserved by stable provider ID. Invalid reloads do not discard the working source set.
+The frontend chooses a configuration directory such as `<config>/GodzeeMusic/lyrics/sources`. Put JSON files there and call `reload_configs(directory, Arc<dyn Transport>).await` explicitly. `Http::new()` supplies the production transport. Alternatively construct the built-ins and configurations with a shared transport before `Service::new`. Imported sources start disabled until enabled through preferences. Existing settings are preserved by stable provider ID. Invalid reloads do not discard the working source set.
 
 See [custom-source.json](examples/custom-source.json). It is an example schema using a deliberately nonexistent host, not a working provider. Replace the endpoint and response pointers with those of the API being configured.
 
@@ -42,20 +42,20 @@ Result payloads are limited to 2,000 entries and 32 MiB with LRU eviction; SQLit
 ## Checks
 
 ```sh
-cargo test --locked --manifest-path crates/capsule-lyrics/Cargo.toml --target-dir target/lyrics-check
-cargo clippy --locked --manifest-path crates/capsule-lyrics/Cargo.toml --target-dir target/lyrics-check --all-targets -- -D warnings
+cargo test --locked --manifest-path crates/godzee-lyrics/Cargo.toml --target-dir target/lyrics-check
+cargo clippy --locked --manifest-path crates/godzee-lyrics/Cargo.toml --target-dir target/lyrics-check --all-targets -- -D warnings
 ```
 
 Loopback transport tests need TCP permission. They are opt-in locally and enabled in CI:
 
 ```sh
-cargo test --locked --manifest-path crates/capsule-lyrics/Cargo.toml --target-dir target/lyrics-check -- --include-ignored
+cargo test --locked --manifest-path crates/godzee-lyrics/Cargo.toml --target-dir target/lyrics-check -- --include-ignored
 ```
 
 Opt-in live check, printing status and counts rather than lyric content:
 
 ```sh
-cargo run --locked --manifest-path crates/capsule-lyrics/Cargo.toml --target-dir target/lyrics-check --example lookup -- "Yellow" "Coldplay" 266 all
+cargo run --locked --manifest-path crates/godzee-lyrics/Cargo.toml --target-dir target/lyrics-check --example lookup -- "Yellow" "Coldplay" 266 all
 ```
 
 Live services are never called by ordinary tests.
