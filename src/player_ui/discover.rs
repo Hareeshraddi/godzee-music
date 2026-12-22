@@ -6,16 +6,12 @@ use iced::{
         Space, column, container, image, operation, row, scrollable, space::horizontal, text,
     },
 };
-use std::{
-    sync::Arc,
-    time::{Duration, Instant},
-};
+use std::{sync::Arc, time::Instant};
 
 const FEATURED: usize = 6;
 const FEATURED_CARD_INSET: f32 = 6.;
-const PAGE_SIZE: usize = 9;
+const GRID_COLUMNS: usize = 3;
 const FEATURED_SCROLL: &str = "discover-featured-songs";
-const SONG_SCROLL: &str = "discover-songs";
 const MUTED: Color = material::SECONDARY;
 
 #[derive(Debug, Clone, Default)]
@@ -43,11 +39,7 @@ pub(super) enum Msg {
     FeaturedStep { forward: bool, width: f32 },
     FeaturedScrolled(f32),
     InterruptFeatured,
-    InterruptSongs,
     Language(Option<Language>),
-    SongPage { page: usize, width: f32 },
-    SongScrolled { offset: f32, width: f32 },
-    Snap { revision: u64, width: f32 },
     Animate(Instant),
 }
 #[derive(Default)]
@@ -55,11 +47,7 @@ pub(super) struct Pane {
     revision: u64,
     state: State,
     featured_offset: f32,
-    song_offset: f32,
-    song_page: usize,
-    scroll_revision: u64,
     featured_motion: Option<super::motion::Spring>,
-    song_motion: Option<super::motion::Spring>,
     artwork_error: bool,
     backdrop: Option<background::Tint>,
     language: Option<Language>,
@@ -115,13 +103,6 @@ fn art(pick: &Pick, width: f32, height: f32) -> Element<'_, Message> {
         .into()
 }
 impl Pane {
-    fn song_pages(&self) -> usize {
-        self.picks()
-            .len()
-            .saturating_sub(FEATURED)
-            .div_ceil(PAGE_SIZE)
-            .max(1)
-    }
     fn picks(&self) -> &[Pick] {
         if let State::Ready(picks) = &self.state {
             picks
@@ -150,15 +131,10 @@ impl Pane {
         self.state = State::Loading;
         self.backdrop = None;
         self.featured_offset = 0.;
-        self.song_offset = 0.;
-        self.song_page = 0;
-        self.scroll_revision += 1;
         self.featured_motion = None;
-        self.song_motion = None;
         self.artwork_error = false;
         Task::batch([
             scroll(FEATURED_SCROLL, 0.),
-            scroll(SONG_SCROLL, 0.),
             Task::perform(
                 async move {
                     youtube::discover(provider, language)
@@ -277,7 +253,6 @@ impl Pane {
         match msg {
             Msg::FeaturedScrolled(offset) => self.featured_offset = offset,
             Msg::InterruptFeatured => self.featured_motion = None,
-            Msg::InterruptSongs => self.song_motion = None,
             Msg::FeaturedStep { forward, width } => {
                 let stride = card_width(width) + 12.;
                 let from = self.featured_offset;
@@ -289,59 +264,14 @@ impl Pane {
                     (spring.target() + if forward { stride } else { -stride }).clamp(0., max);
                 spring.retarget(target, Instant::now());
             }
-            Msg::SongPage { page, width } if page < self.song_pages() => {
-                self.song_page = page;
-                self.scroll_revision += 1;
-                let spring = self
-                    .song_motion
-                    .get_or_insert_with(|| super::motion::Spring::new(self.song_offset, 28., 0.35));
-                spring.retarget(page as f32 * width, Instant::now());
-            }
-            Msg::SongScrolled { offset, width } => {
-                self.song_offset = offset;
-                if self.song_motion.is_some() {
-                    return Task::none();
-                }
-                let page = (offset / width.max(1.)).round().max(0.) as usize;
-                self.song_page = page.min(self.song_pages().saturating_sub(1));
-                self.scroll_revision += 1;
-                let revision = self.scroll_revision;
-                return Task::perform(
-                    async move {
-                        tokio::time::sleep(Duration::from_millis(160)).await;
-                        Msg::Snap { revision, width }
-                    },
-                    Message::Discover,
-                );
-            }
-            Msg::Snap { revision, width }
-                if revision == self.scroll_revision && self.song_motion.is_none() =>
-            {
-                let to = self.song_page as f32 * width;
-                if (to - self.song_offset).abs() > 0.5 {
-                    return self.update(Msg::SongPage {
-                        page: self.song_page,
-                        width,
-                    });
-                }
-            }
             Msg::Animate(now) => {
                 let mut tasks = Vec::new();
-                for (id, motion, offset) in [
-                    (
-                        FEATURED_SCROLL,
-                        &mut self.featured_motion,
-                        &mut self.featured_offset,
-                    ),
-                    (SONG_SCROLL, &mut self.song_motion, &mut self.song_offset),
-                ] {
-                    if let Some(current) = motion {
-                        current.step(now);
-                        *offset = current.value();
-                        tasks.push(scroll(id, *offset));
-                        if !current.active() {
-                            *motion = None;
-                        }
+                if let Some(current) = &mut self.featured_motion {
+                    current.step(now);
+                    self.featured_offset = current.value();
+                    tasks.push(scroll(FEATURED_SCROLL, self.featured_offset));
+                    if !current.active() {
+                        self.featured_motion = None;
                     }
                 }
                 return Task::batch(tasks);
@@ -352,7 +282,7 @@ impl Pane {
     }
 
     pub(super) fn animating(&self) -> bool {
-        self.featured_motion.is_some() || self.song_motion.is_some()
+        self.featured_motion.is_some()
     }
 
     pub(super) fn frame(&mut self, now: Instant) -> Task<Message> {
@@ -615,85 +545,39 @@ impl Pane {
                 .is_some()
                 .then_some(Message::Discover(Msg::InterruptFeatured)),
         ));
-        let pages_count = self.song_pages();
-        let page_control = |page| Message::Discover(Msg::SongPage { page, width });
+        let songs = &self.picks()[count..];
         page = page.push(
             row![
                 text("More to explore").size(21).font(material::HEADING),
                 horizontal(),
-                text(format!("{} / {pages_count}", self.song_page + 1))
-                    .size(12)
-                    .color(MUTED),
-                arrow(false, self.song_page.checked_sub(1).map(&page_control)),
-                arrow(
-                    true,
-                    (self.song_page + 1 < pages_count).then(|| page_control(self.song_page + 1)),
-                ),
+                text(format!("{} songs", songs.len())).size(12).color(MUTED),
             ]
             .align_y(Alignment::Center)
             .spacing(5),
         );
-        let songs = &self.picks()[count..];
-        let mut pages = row![];
-        for page_index in 0..pages_count {
-            if songs.len() <= page_index * PAGE_SIZE {
-                pages = pages.push(
-                    container(
-                        text("No more songs in this selection.")
-                            .size(13)
-                            .color(MUTED),
-                    )
-                    .width(width)
-                    .height(196)
-                    .center_y(196),
-                );
-                continue;
-            }
+        if songs.is_empty() {
+            page = page.push(
+                text("No more songs in this selection.")
+                    .size(13)
+                    .color(MUTED),
+            );
+        } else {
+            let slot_width = (width - 12. * (GRID_COLUMNS - 1) as f32) / GRID_COLUMNS as f32;
+            let compact = width < 620.;
             let mut grid = column![].spacing(8).width(width);
-            for r in 0..3 {
+            for (line_index, line_songs) in songs.chunks(GRID_COLUMNS).enumerate() {
                 let mut line = row![].spacing(12);
-                for c in 0..3 {
-                    let index = page_index * PAGE_SIZE + r * 3 + c;
-                    let slot = match songs.get(index) {
-                        Some(pick) => self.song(count + index, pick, width < 620.),
-                        None => container(Space::new().height(44)).padding(8).into(),
-                    };
-                    line = line.push(container(slot).width((width - 24.) / 3.));
+                for (column, pick) in line_songs.iter().enumerate() {
+                    let index = count + line_index * GRID_COLUMNS + column;
+                    line = line.push(container(self.song(index, pick, compact)).width(slot_width));
+                }
+                for _ in line_songs.len()..GRID_COLUMNS {
+                    line = line.push(container(Space::new()).width(slot_width));
                 }
                 grid = grid.push(line);
             }
-            pages = pages.push(grid);
+            page = page.push(grid);
         }
-        page = page.push(super::motion::visual::observe_scroll(
-            material::scrollable(pages)
-                .width(width)
-                .id(SONG_SCROLL)
-                .direction(scrollable::Direction::Horizontal(
-                    scrollable::Scrollbar::hidden(),
-                ))
-                .on_scroll(move |viewport| {
-                    Message::Discover(Msg::SongScrolled {
-                        offset: viewport.absolute_offset().x,
-                        width,
-                    })
-                }),
-            self.song_motion
-                .is_some()
-                .then_some(Message::Discover(Msg::InterruptSongs)),
-        ));
-        let mut pager = row![].spacing(6);
-        for page_index in 0..pages_count {
-            pager = pager.push(
-                material::button(text(format!("{}", page_index + 1)))
-                    .style(if self.song_page == page_index {
-                        material::selected_button
-                    } else {
-                        material::secondary_button
-                    })
-                    .on_press(page_control(page_index)),
-            );
-        }
-        page = page.push(container(pager).align_right(Fill));
         material::scrollable(page.padding(iced::Padding::default().left(5).right(18)))
             .direction(scrollable::Direction::Vertical(
                 scrollable::Scrollbar::hidden(),
@@ -705,6 +589,7 @@ impl Pane {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::Duration;
     #[test]
     fn featured_art_uses_the_center_rows_for_the_card() {
         let cover = image::Handle::from_rgba(8, 8, (0..=255u8).collect::<Vec<_>>());
@@ -779,60 +664,22 @@ mod tests {
         assert!(pane.tracks(2).is_none());
     }
     #[test]
-    fn song_pages_cover_the_whole_loaded_list() {
-        let picks = (0..youtube::DISCOVER_LIMIT)
-            .map(|i| Pick {
-                track: Track {
-                    id: format!("{i:011}").try_into().unwrap(),
-                    title: format!("Song {i}"),
-                    artist: format!("Artist {i}"),
-                    thumbnail: None,
-                    duration: None,
-                },
-                cover: Cover::Loading,
-            })
-            .collect::<Vec<_>>();
-        let mut pane = Pane {
-            revision: 3,
-            state: State::Ready(Arc::from(picks)),
-            ..Default::default()
-        };
-        let pages = pane.song_pages();
-        assert_eq!(
-            pages,
-            (youtube::DISCOVER_LIMIT - FEATURED).div_ceil(PAGE_SIZE)
-        );
-        let _ = pane.update(Msg::SongPage {
-            page: pages - 1,
-            width: 820.,
-        });
-        assert_eq!(pane.song_page, pages - 1);
-        let _ = pane.update(Msg::SongPage {
-            page: pages,
-            width: 820.,
-        });
-        assert_eq!(
-            pane.song_page,
-            pages - 1,
-            "pages beyond the list are ignored"
-        );
-    }
-    #[test]
-    fn both_song_pages_and_featured_carousel_scroll() {
+    fn featured_carousel_scrolls_while_every_other_song_stays_in_one_grid() {
         let mut pane = fixture();
-        let _ = pane.update(Msg::SongPage {
-            page: 1,
-            width: 820.,
-        });
-        let _ = pane.update(Msg::Animate(Instant::now() + Duration::from_secs(1)));
-        assert_eq!(pane.song_page, 1);
-        assert_eq!(pane.song_offset, 820.);
         let _ = pane.update(Msg::FeaturedStep {
             forward: true,
             width: 820.,
         });
+        assert!(pane.animating());
         let _ = pane.update(Msg::Animate(Instant::now() + Duration::from_secs(1)));
         assert!(pane.featured_offset > 0.);
+        assert!(!pane.animating(), "the step settles without paging state");
+        assert_eq!(pane.picks().len(), 24);
+        let grid: Vec<_> = pane.picks()[FEATURED..]
+            .chunks(GRID_COLUMNS)
+            .map(|line| line.len())
+            .collect();
+        assert_eq!(grid, [3, 3, 3, 3, 3, 3], "all 18 extra songs fill one grid");
     }
     #[test]
     fn featured_cards_and_grid_rows_play_individual_songs() {
