@@ -19,7 +19,7 @@ const SONG_SCROLL: &str = "discover-songs";
 const MUTED: Color = material::SECONDARY;
 
 #[derive(Debug, Clone, Default)]
-enum Cover {
+pub(super) enum Cover {
     #[default]
     Loading,
     Ready(image::Handle),
@@ -115,6 +115,13 @@ fn art(pick: &Pick, width: f32, height: f32) -> Element<'_, Message> {
         .into()
 }
 impl Pane {
+    fn song_pages(&self) -> usize {
+        self.picks()
+            .len()
+            .saturating_sub(FEATURED)
+            .div_ceil(PAGE_SIZE)
+            .max(1)
+    }
     fn picks(&self) -> &[Pick] {
         if let State::Ready(picks) = &self.state {
             picks
@@ -254,11 +261,17 @@ impl Pane {
         }
     }
 
+    #[cfg(test)]
     pub(super) fn track(&self, revision: u64, index: usize) -> Option<&Track> {
         if revision != self.revision {
             return None;
         }
         self.picks().get(index).map(|p| &p.track)
+    }
+    /// Every loaded pick, in display order, for queueing a whole Discover list.
+    pub(super) fn tracks(&self, revision: u64) -> Option<Vec<Track>> {
+        (revision == self.revision)
+            .then(|| self.picks().iter().map(|pick| pick.track.clone()).collect())
     }
     pub(super) fn update(&mut self, msg: Msg) -> Task<Message> {
         match msg {
@@ -276,7 +289,7 @@ impl Pane {
                     (spring.target() + if forward { stride } else { -stride }).clamp(0., max);
                 spring.retarget(target, Instant::now());
             }
-            Msg::SongPage { page, width } if page < 2 => {
+            Msg::SongPage { page, width } if page < self.song_pages() => {
                 self.song_page = page;
                 self.scroll_revision += 1;
                 let spring = self
@@ -289,7 +302,8 @@ impl Pane {
                 if self.song_motion.is_some() {
                     return Task::none();
                 }
-                self.song_page = usize::from(offset >= width * 0.5);
+                let page = (offset / width.max(1.)).round().max(0.) as usize;
+                self.song_page = page.min(self.song_pages().saturating_sub(1));
                 self.scroll_revision += 1;
                 let revision = self.scroll_revision;
                 return Task::perform(
@@ -601,23 +615,27 @@ impl Pane {
                 .is_some()
                 .then_some(Message::Discover(Msg::InterruptFeatured)),
         ));
+        let pages_count = self.song_pages();
         let page_control = |page| Message::Discover(Msg::SongPage { page, width });
         page = page.push(
             row![
                 text("More to explore").size(21).font(material::HEADING),
                 horizontal(),
-                text(format!("{} / 2", self.song_page + 1))
+                text(format!("{} / {pages_count}", self.song_page + 1))
                     .size(12)
                     .color(MUTED),
-                arrow(false, (self.song_page > 0).then(|| page_control(0))),
-                arrow(true, (self.song_page == 0).then(|| page_control(1))),
+                arrow(false, self.song_page.checked_sub(1).map(&page_control)),
+                arrow(
+                    true,
+                    (self.song_page + 1 < pages_count).then(|| page_control(self.song_page + 1)),
+                ),
             ]
             .align_y(Alignment::Center)
             .spacing(5),
         );
         let songs = &self.picks()[count..];
         let mut pages = row![];
-        for page_index in 0..2 {
+        for page_index in 0..pages_count {
             if songs.len() <= page_index * PAGE_SIZE {
                 pages = pages.push(
                     container(
@@ -663,28 +681,19 @@ impl Pane {
                 .is_some()
                 .then_some(Message::Discover(Msg::InterruptSongs)),
         ));
-        page = page.push(
-            container(
-                row![
-                    material::button("1")
-                        .style(if self.song_page == 0 {
-                            material::selected_button
-                        } else {
-                            material::secondary_button
-                        })
-                        .on_press(page_control(0)),
-                    material::button("2")
-                        .style(if self.song_page == 1 {
-                            material::selected_button
-                        } else {
-                            material::secondary_button
-                        })
-                        .on_press(page_control(1)),
-                ]
-                .spacing(6),
-            )
-            .align_right(Fill),
-        );
+        let mut pager = row![].spacing(6);
+        for page_index in 0..pages_count {
+            pager = pager.push(
+                material::button(text(format!("{}", page_index + 1)))
+                    .style(if self.song_page == page_index {
+                        material::selected_button
+                    } else {
+                        material::secondary_button
+                    })
+                    .on_press(page_control(page_index)),
+            );
+        }
+        page = page.push(container(pager).align_right(Fill));
         material::scrollable(page.padding(iced::Padding::default().left(5).right(18)))
             .direction(scrollable::Direction::Vertical(
                 scrollable::Scrollbar::hidden(),
@@ -763,6 +772,50 @@ mod tests {
         assert!(matches!(&pane.picks()[0].cover, Cover::Ready(cover) if cover == &actual));
         assert!(pane.track(2, 0).is_none());
         assert!(pane.track(3, 24).is_none());
+        let queued = pane.tracks(3).expect("loaded picks are queueable");
+        assert_eq!(queued.len(), 24);
+        assert_eq!(queued[0].title, "Song 0");
+        assert_eq!(queued[23].title, "Song 23");
+        assert!(pane.tracks(2).is_none());
+    }
+    #[test]
+    fn song_pages_cover_the_whole_loaded_list() {
+        let picks = (0..youtube::DISCOVER_LIMIT)
+            .map(|i| Pick {
+                track: Track {
+                    id: format!("{i:011}").try_into().unwrap(),
+                    title: format!("Song {i}"),
+                    artist: format!("Artist {i}"),
+                    thumbnail: None,
+                    duration: None,
+                },
+                cover: Cover::Loading,
+            })
+            .collect::<Vec<_>>();
+        let mut pane = Pane {
+            revision: 3,
+            state: State::Ready(Arc::from(picks)),
+            ..Default::default()
+        };
+        let pages = pane.song_pages();
+        assert_eq!(
+            pages,
+            (youtube::DISCOVER_LIMIT - FEATURED).div_ceil(PAGE_SIZE)
+        );
+        let _ = pane.update(Msg::SongPage {
+            page: pages - 1,
+            width: 820.,
+        });
+        assert_eq!(pane.song_page, pages - 1);
+        let _ = pane.update(Msg::SongPage {
+            page: pages,
+            width: 820.,
+        });
+        assert_eq!(
+            pane.song_page,
+            pages - 1,
+            "pages beyond the list are ignored"
+        );
     }
     #[test]
     fn both_song_pages_and_featured_carousel_scroll() {

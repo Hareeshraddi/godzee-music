@@ -1,15 +1,30 @@
-use super::{App, Message, QueueItem, context, dock, library::background, material};
+use super::{App, Message, QueueItem, artwork, context, dock, library::background, material};
 use godzee_music::library::{Library, playlists::SavedTrack};
 use iced::{
-    Element, Fill, Subscription, Task,
+    Alignment, Border, Color, ContentFit, Element, Fill, Subscription, Task,
     keyboard::{self, Key, key::Named},
-    widget::{column, operation, row, scrollable, text, text_input},
+    widget::{
+        Space, column, container, image, operation, row, rule::horizontal, scrollable, text,
+        text_input,
+    },
 };
-use std::sync::Arc;
+use std::{sync::Arc, time::Duration};
 
 type Hits = Arc<[(SavedTrack, String)]>;
 pub(super) const INPUT: &str = "global-search-input";
 const LIST: &str = "global-search-results";
+const SEARCH_LIMIT: usize = 24;
+const COVER_SIDE: u32 = 96;
+const COVER_SLOTS: usize = 4;
+const MUTED: Color = material::SECONDARY;
+
+#[derive(Debug, Clone, Default)]
+enum Cover {
+    #[default]
+    Loading,
+    Ready(image::Handle),
+    Unavailable,
+}
 
 #[derive(Debug, Clone)]
 pub(super) enum Msg {
@@ -20,9 +35,17 @@ pub(super) enum Msg {
     Scope(Scope),
     Move(bool),
     Submit,
-    Play { revision: u64, index: usize },
+    Play {
+        revision: u64,
+        index: usize,
+    },
     Command(Command),
     Results(u64, Result<Hits, String>),
+    Cover {
+        revision: u64,
+        index: usize,
+        result: Result<Option<image::Handle>, String>,
+    },
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -74,6 +97,7 @@ pub(super) struct Pane {
     query: String,
     scope: Scope,
     hits: Hits,
+    covers: Vec<Cover>,
     selected: usize,
     revision: u64,
     lookup_state: Lookup,
@@ -117,6 +141,64 @@ pub(super) fn keys(search_active: bool) -> Subscription<Message> {
     Subscription::batch([global, navigation])
 }
 
+fn clock(duration: Duration) -> String {
+    let seconds = duration.as_secs();
+    if seconds >= 3600 {
+        format!(
+            "{}:{:02}:{:02}",
+            seconds / 3600,
+            (seconds % 3600) / 60,
+            seconds % 60
+        )
+    } else {
+        format!("{}:{:02}", seconds / 60, seconds % 60)
+    }
+}
+
+fn duration_label(track: &SavedTrack) -> String {
+    let duration = match track {
+        SavedTrack::YouTube(t) => t.duration,
+        SavedTrack::Imported(t) => t
+            .metadata
+            .duration_ms
+            .filter(|millis| *millis > 0)
+            .map(Duration::from_millis),
+        _ => None,
+    };
+    duration.map(clock).unwrap_or_default()
+}
+
+fn load_cover(
+    client: &artwork::CoverClient,
+    track: &SavedTrack,
+) -> Result<Option<image::Handle>, String> {
+    match track {
+        SavedTrack::YouTube(track) => artwork::youtube_cover(client, track, COVER_SIDE),
+        SavedTrack::File(track) => Ok(artwork::cover(&track.path, COVER_SIDE)),
+        SavedTrack::StereoCheck | SavedTrack::Imported(_) => Ok(None),
+    }
+}
+
+fn art(cover: Option<&Cover>) -> Element<'_, Message> {
+    let side = 44.;
+    match cover {
+        Some(Cover::Ready(handle)) => image(handle)
+            .width(side)
+            .height(side)
+            .content_fit(ContentFit::Cover)
+            .border_radius(material::INNER_RADIUS)
+            .into(),
+        Some(Cover::Unavailable) => container(Space::new().width(side).height(side))
+            .style(|_| container::Style {
+                background: Some(Color::from_rgb8(27, 29, 32).into()),
+                border: Border::default().rounded(material::INNER_RADIUS),
+                ..Default::default()
+            })
+            .into(),
+        _ => super::skeleton::block(side, side),
+    }
+}
+
 impl Pane {
     fn lookup(
         &mut self,
@@ -135,7 +217,7 @@ impl Pane {
             async move {
                 match scope {
                     Scope::YouTube => youtube
-                        .search_music(&query, 15)
+                        .search_music(&query, SEARCH_LIMIT)
                         .await
                         .map(|tracks| {
                             Arc::from(
@@ -158,6 +240,7 @@ impl Pane {
                                 Arc::from(
                                     tracks
                                         .into_iter()
+                                        .take(SEARCH_LIMIT)
                                         .map(|(t, a)| (SavedTrack::File(t), a))
                                         .collect::<Vec<_>>(),
                                 )
@@ -169,6 +252,46 @@ impl Pane {
             },
             move |result| Message::Search(Msg::Results(revision, result)),
         )
+    }
+
+    fn load_covers(&mut self) -> Task<Message> {
+        self.covers = vec![Cover::Loading; self.hits.len()];
+        let revision = self.revision;
+        let slots = Arc::new(tokio::sync::Semaphore::new(COVER_SLOTS));
+        let client = Arc::new(artwork::CoverClient::default());
+        let tasks = self
+            .hits
+            .iter()
+            .enumerate()
+            .map(|(index, (track, _))| {
+                let track = track.clone();
+                let client = Arc::clone(&client);
+                let slots = Arc::clone(&slots);
+                let task = Task::perform(
+                    async move {
+                        let result = match slots.acquire_owned().await {
+                            Ok(_permit) => {
+                                tokio::task::spawn_blocking(move || load_cover(&client, &track))
+                                    .await
+                                    .map_err(|e| e.to_string())
+                                    .and_then(|result| result)
+                            }
+                            Err(e) => Err(e.to_string()),
+                        };
+                        (index, result)
+                    },
+                    move |(index, result)| {
+                        Message::Search(Msg::Cover {
+                            revision,
+                            index,
+                            result,
+                        })
+                    },
+                );
+                task
+            })
+            .collect::<Vec<_>>();
+        Task::batch(tasks)
     }
 
     fn commands(&self) -> impl Iterator<Item = Command> {
@@ -185,42 +308,38 @@ impl Pane {
 
     pub(super) fn view(
         &self,
-        height: f32,
+        window: iced::Size,
         appearance: material::Appearance,
     ) -> Element<'_, Message> {
-        use iced::{
-            Alignment, Border, Color,
-            widget::{container, rule::horizontal},
-        };
-        let input = text_input("Search music or run a command", &self.query)
+        let input = text_input("What do you want to listen to?", &self.query)
             .id(INPUT)
             .on_input(|s| Message::Search(Msg::Query(s)))
             .on_submit(Message::Search(Msg::Submit))
-            .size(16)
-            .padding([9, 3])
+            .size(17)
+            .padding([12, 4])
             .style(material::search_field);
         let header = row![
             dock::icon!("search"),
             input,
-            super::material::button(text("esc").size(11))
+            material::button(text("esc").size(11))
                 .style(dock::soft_button)
                 .on_press(Message::Search(Msg::Close))
         ]
         .align_y(Alignment::Center)
-        .spacing(9);
+        .spacing(12);
         let sources = row![
-            super::material::button("YouTube Music")
+            material::button("YouTube Music")
                 .style(if self.scope == Scope::YouTube {
                     dock::soft_button
                 } else {
-                    super::material::text_button
+                    material::text_button
                 })
                 .on_press(Message::Search(Msg::Scope(Scope::YouTube))),
-            super::material::button("Local library")
+            material::button("Local library")
                 .style(if self.scope == Scope::Local {
                     dock::soft_button
                 } else {
-                    super::material::text_button
+                    material::text_button
                 })
                 .on_press(Message::Search(Msg::Scope(Scope::Local)))
         ]
@@ -234,24 +353,32 @@ impl Pane {
             },
             ..Default::default()
         });
-        let mut page = column![header, sources, horizontal(1)].spacing(7);
+        let sources = row![sources, iced::widget::space::horizontal()].align_y(Alignment::Center);
+        let mut page = column![header, sources, horizontal(1)].spacing(12);
         let mut rows = column![].spacing(2);
         let commands: Vec<_> = self.commands().collect();
         if let Some(error) = &self.error {
-            page = page.push(text(error));
-        } else if !self.query.trim().is_empty()
-            && self.hits.is_empty()
-            && self.lookup_state != Lookup::Idle
-        {
-            rows = rows.push(super::skeleton::rows(5, false));
-        } else if !self.query.trim().is_empty() && self.hits.is_empty() && commands.is_empty() {
-            page = page.push(text("No matching tracks.").size(13));
-        } else if !self.hits.is_empty() {
+            rows = rows.push(text(error).size(13));
+        } else if self.query.trim().is_empty() && self.hits.is_empty() {
             rows = rows.push(
-                text("Tracks")
-                    .size(11)
-                    .color(Color::from_rgb8(176, 176, 183)),
+                text("Search songs on YouTube Music or in your own library.")
+                    .size(13)
+                    .color(MUTED),
             );
+        } else if self.hits.is_empty() && self.lookup_state != Lookup::Idle {
+            rows = rows.push(super::skeleton::rows(7, true));
+        } else if self.hits.is_empty() && commands.is_empty() {
+            rows = rows.push(
+                text(format!(
+                    "No songs match \u{201c}{}\u{201d}.",
+                    self.query.trim()
+                ))
+                .size(13)
+                .color(MUTED),
+            );
+        }
+        if !self.hits.is_empty() {
+            rows = rows.push(text("Songs").size(12).color(MUTED));
             for (i, (track, album)) in self.hits.iter().enumerate() {
                 let artist = match track {
                     SavedTrack::File(t) => t.artist.as_str(),
@@ -266,33 +393,50 @@ impl Pane {
                     (artist, "") => text(artist),
                     _ => text(format!("{artist} \u{b7} {album}")),
                 };
-                let item =
-                    super::material::button(column![text(track.title()).size(14), label.size(12)])
-                        .width(Fill)
-                        .padding([5, 8])
-                        .style(if self.selected == i {
-                            dock::soft_button
-                        } else {
-                            super::material::text_button
-                        })
-                        .on_press(Message::Search(Msg::Play {
-                            revision: self.revision,
-                            index: i,
-                        }));
+                let duration = duration_label(track);
+                let mut content = row![
+                    art(self.covers.get(i)),
+                    container(
+                        column![
+                            text(track.title())
+                                .size(15)
+                                .color(material::TEXT)
+                                .wrapping(text::Wrapping::None),
+                            label.size(12).color(MUTED).wrapping(text::Wrapping::None),
+                        ]
+                        .spacing(2)
+                    )
+                    .width(Fill)
+                    .clip(true),
+                ]
+                .spacing(12)
+                .align_y(Alignment::Center);
+                if !duration.is_empty() {
+                    content =
+                        content.push(text(duration).size(12).font(material::CLOCK).color(MUTED));
+                }
+                let item = material::button(content)
+                    .width(Fill)
+                    .padding([6, 10])
+                    .style(if self.selected == i {
+                        dock::soft_button
+                    } else {
+                        material::text_button
+                    })
+                    .on_press(Message::Search(Msg::Play {
+                        revision: self.revision,
+                        index: i,
+                    }));
                 let item = row![item, dock::save_button(move || track.clone())]
                     .spacing(4)
-                    .align_y(iced::Alignment::Center);
+                    .align_y(Alignment::Center);
                 rows = rows.push(context::row(item, move |point| {
                     Message::TrackMenu(track.clone(), point)
                 }));
             }
         }
         if !commands.is_empty() {
-            rows = rows.push(
-                text("Commands")
-                    .size(11)
-                    .color(Color::from_rgb8(176, 176, 183)),
-            );
+            rows = rows.push(text("Commands").size(12).color(MUTED));
             for (i, command) in commands.into_iter().enumerate() {
                 let icon = match command {
                     Command::Library => dock::icon!("library"),
@@ -301,7 +445,7 @@ impl Pane {
                     Command::Settings => dock::icon!("settings"),
                 };
                 rows = rows.push(
-                    super::material::button(
+                    material::button(
                         row![
                             icon,
                             text(command.label())
@@ -311,24 +455,26 @@ impl Pane {
                         .align_y(Alignment::Center)
                         .spacing(9),
                     )
-                    .padding([6, 8])
+                    .padding([8, 10])
                     .width(Fill)
                     .style(if self.selected == self.hits.len() + i {
                         dock::soft_button
                     } else {
-                        super::material::text_button
+                        material::text_button
                     })
                     .on_press(Message::Search(Msg::Command(command))),
                 );
             }
         }
+        let list_height = (window.height - 190.).clamp(140., f32::MAX);
         page = page.push(
             container(material::scrollable(rows).id(LIST))
-                .max_height((height * 0.55).clamp(95., 330.)),
+                .height(list_height)
+                .clip(true),
         );
-        container(material::floating(appearance, page, 12, Fill, iced::Shrink))
+        container(material::floating(appearance, page, 20, Fill, Fill))
             .width(Fill)
-            .max_width(520)
+            .height(Fill)
             .into()
     }
 }
@@ -341,6 +487,7 @@ impl App {
                 if !active {
                     self.search.query.clear();
                     self.search.hits = Arc::default();
+                    self.search.covers.clear();
                     self.search.selected = 0;
                     if self.search.lookup_state == Lookup::SubmitOnCompletion {
                         self.search.lookup_state = Lookup::Searching;
@@ -371,11 +518,33 @@ impl App {
                     return task;
                 }
                 match result {
-                    Ok(hits) => self.search.hits = hits,
+                    Ok(hits) => {
+                        self.search.hits = hits;
+                        let covers = self.search.load_covers();
+                        if submit {
+                            return Task::batch([covers, self.search_action(Msg::Submit)]);
+                        }
+                        return covers;
+                    }
                     Err(e) => self.search.error = Some(e),
                 }
                 if submit {
                     return self.search_action(Msg::Submit);
+                }
+            }
+            Msg::Cover {
+                revision,
+                index,
+                result,
+            } => {
+                if active
+                    && revision == self.search.revision
+                    && let Some(slot) = self.search.covers.get_mut(index)
+                {
+                    *slot = match result {
+                        Ok(Some(cover)) => Cover::Ready(cover),
+                        _ => Cover::Unavailable,
+                    };
                 }
             }
             _ if !active => {}
@@ -408,6 +577,7 @@ impl App {
                 self.search.selected = 0;
                 self.search.error = None;
                 self.search.hits = Arc::default();
+                self.search.covers.clear();
                 self.search.lookup_state = match self.search.lookup_state {
                     Lookup::Searching | Lookup::SubmitOnCompletion => Lookup::Searching,
                     _ => Lookup::Debouncing,
@@ -415,7 +585,7 @@ impl App {
                 let revision = self.search.revision;
                 return Task::perform(
                     async move {
-                        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+                        tokio::time::sleep(Duration::from_millis(300)).await;
                         revision
                     },
                     |revision| Message::Search(Msg::Debounced(revision)),
@@ -471,14 +641,94 @@ impl App {
                 }
             }
             Msg::Play { revision, index } => {
-                if revision == self.search.revision
-                    && let Some((track, _)) = self.search.hits.get(index)
-                {
+                if revision == self.search.revision && index < self.search.hits.len() {
                     self.search.open = false;
-                    self.load([QueueItem::from_saved(track)]);
+                    let items = self
+                        .search
+                        .hits
+                        .iter()
+                        .map(|(track, _)| QueueItem::from_saved(track))
+                        .collect::<Vec<_>>();
+                    self.play_from(items, index);
                 }
             }
         }
         Task::none()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn track(id: &str, title: &str) -> SavedTrack {
+        SavedTrack::YouTube(godzee_music::providers::youtube::Track {
+            id: id.to_owned().try_into().unwrap(),
+            title: title.into(),
+            artist: "Artist".into(),
+            thumbnail: None,
+            duration: Some(Duration::from_secs(185)),
+        })
+    }
+
+    #[test]
+    fn durations_are_shown_as_clock_labels() {
+        assert_eq!(clock(Duration::from_secs(185)), "3:05");
+        assert_eq!(clock(Duration::from_secs(3605)), "1:00:05");
+        assert_eq!(duration_label(&track("song0000001", "One")), "3:05");
+        assert_eq!(
+            duration_label(&SavedTrack::StereoCheck),
+            "",
+            "unknown durations stay hidden"
+        );
+    }
+
+    #[test]
+    fn playing_a_search_result_queues_every_result_from_that_point() -> anyhow::Result<()> {
+        let mut app = App::new(
+            iced::Theme::Dark,
+            godzee_music::audio::Player::new()?,
+            std::iter::empty(),
+            vec![godzee_music::audio::OutputDevice::System],
+        );
+        app.search.open = true;
+        app.search.revision = 4;
+        app.search.hits = Arc::from([
+            (track("song0000001", "First"), "YouTube Music".to_string()),
+            (track("song0000002", "Second"), "YouTube Music".to_string()),
+            (track("song0000003", "Third"), "YouTube Music".to_string()),
+        ]);
+        let _ = app.update(Message::Search(Msg::Play {
+            revision: 4,
+            index: 1,
+        }));
+        assert!(!app.search.open);
+        assert_eq!(app.queue.entries().len(), 3);
+        assert_eq!(app.queue.index(), 1);
+        assert_eq!(app.queue.current().unwrap().title(), "Second");
+        assert_eq!(app.queue.entries()[2].title(), "Third");
+        let stale = app.queue.index();
+        let _ = app.update(Message::Search(Msg::Play {
+            revision: 3,
+            index: 0,
+        }));
+        assert_eq!(
+            app.queue.index(),
+            stale,
+            "stale results cannot start playback"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn track_menu_offers_download_only_for_youtube_songs() {
+        let youtube = App::track_actions(&track("song0000001", "Online"));
+        assert!(youtube.iter().any(|(label, _)| *label == "Download"));
+        let local = App::track_actions(&SavedTrack::File(godzee_music::library::Track {
+            title: "Local".into(),
+            artist: "Artist".into(),
+            path: std::path::PathBuf::from("local.wav"),
+        }));
+        assert!(!local.iter().any(|(label, _)| *label == "Download"));
     }
 }

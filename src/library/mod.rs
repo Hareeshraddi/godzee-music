@@ -75,6 +75,18 @@ pub fn data_dir() -> Result<PathBuf, LibraryError> {
         .ok_or(LibraryError::NoDataDirectory)
 }
 
+/// Folder where downloaded songs are saved: the platform music folder under
+/// Godzee Music, falling back to the downloads folder or the app data dir.
+pub fn downloads_dir() -> Result<PathBuf, LibraryError> {
+    let base = dirs::audio_dir()
+        .or_else(dirs::download_dir)
+        .or_else(|| data_dir().ok().map(|dir| dir.join("downloads")))
+        .ok_or(LibraryError::NoDataDirectory)?;
+    let dir = base.join("Godzee Music");
+    fs::create_dir_all(&dir)?;
+    Ok(dir)
+}
+
 impl Library {
     pub fn local() -> Result<Self, LibraryError> {
         Self::open(&data_dir()?)

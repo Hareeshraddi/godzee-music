@@ -39,9 +39,9 @@ install -Dm644 godzee-music.png "${XDG_DATA_HOME:-$HOME/.local/share}/icons/hico
 install -Dm644 godzee-music.desktop "${XDG_DATA_HOME:-$HOME/.local/share}/applications/godzee-music.desktop"
 ```
 
-1. Browse **Discover** for songs from YouTube Music, or use **Ctrl+K** to search YouTube Music songs and your local library. Discover suggests songs across Kannada, Hindi, English, Malayalam, and Telugu; use the language buttons under the title to focus on one.
+1. Browse **Discover** for songs from YouTube Music, or tap **Search** (or **Ctrl+K**) for a full-page search across YouTube Music songs and your local library, with cover art and durations. Discover suggests songs across Kannada, Hindi, English, Malayalam, and Telugu; use the language buttons under the title to focus on one. Playing a song from Discover or search queues the whole list so the next songs play automatically.
 2. Use **Open files** to play individual files, or choose your music folder in **Library**.
-3. Use the playlist-add button beside a track to find an existing playlist or create one without leaving your current screen. Right-click tracks for queue and playlist actions. Double-click a playlist track to play it.
+3. Use the playlist-add button beside a track to find an existing playlist or create one without leaving your current screen. Right-click a YouTube track for queue, playlist, and **Download** actions; downloads are saved as M4A in `Music/Godzee Music`. Double-click a playlist track to play it.
 4. In **Playlists**, choose **Import playlist**, paste a public Apple Music, Spotify, or SoundCloud link, preview the tracks and warnings, then save it. Imported songs retain their source metadata and resolve to matching YouTube Music recordings when played. Private playlists and YouTube Music playlist imports are not supported yet.
 5. Open **Settings** to adjust glass opacity and background blur. The sidebar and queue can be shown or hidden from their buttons.
 6. Open **Lyrics** beside the volume and queue controls. Choose Automatic, LRCLIB, NetEase, or KuGou; timed lyrics follow playback, with animated word highlighting when exact timestamps are available. Other songs retain line highlighting or plain lyrics. Lyrics requests run only while this panel is open.
@@ -62,7 +62,7 @@ Internet access is required for online discovery and playback. Godzee Music sets
 | `src/queue.rs` | Playback order, queue navigation, and shuffle. |
 | `src/player_ui/` | Iced views, iced_glass surfaces, artwork, search, and desktop window controls. |
 
-YouTube audio streams directly into the playback pipeline without saving the audio to disk. Local files use the same decoding and output pipeline.
+YouTube audio streams directly into the playback pipeline without saving the audio to disk unless you pick **Download** from a track's context menu. Local files use the same decoding and output pipeline.
 
 ## Philosophy
 

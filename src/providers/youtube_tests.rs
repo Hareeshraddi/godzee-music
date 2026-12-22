@@ -177,7 +177,7 @@ fn playback_uses_music_quality_opus_and_rejects_low_bitrate_fallbacks()
 }
 
 #[test]
-fn discover_searches_every_language_or_three_queries_of_the_chosen_one() {
+fn discover_searches_every_language_or_five_queries_of_the_chosen_one() {
     let every = discover_requests(None);
     assert_eq!(every.len(), Language::ALL.len());
     for (language, query) in &every {
@@ -194,13 +194,14 @@ fn discover_searches_every_language_or_three_queries_of_the_chosen_one() {
         ["Kannada", "Hindi", "English", "Malayalam", "Telugu"]
     );
     for language in Language::ALL {
+        assert!(language.queries().len() >= 5);
         let requests = discover_requests(Some(language));
-        assert_eq!(requests.len(), 3);
+        assert_eq!(requests.len(), 5);
         assert!(requests.iter().all(|(chosen, _)| *chosen == language));
         let mut queries: Vec<_> = requests.iter().map(|(_, query)| *query).collect();
         queries.sort_unstable();
         queries.dedup();
-        assert_eq!(queries.len(), 3, "each request uses its own query");
+        assert_eq!(queries.len(), 5, "each request uses its own query");
         assert!(
             queries
                 .iter()

@@ -420,7 +420,7 @@ fn palette_backdrop_dismisses_without_activating_sidebar() -> anyhow::Result<()>
         &[iced::Event::Mouse(mouse::Event::ButtonPressed(
             mouse::Button::Left,
         ))],
-        mouse::Cursor::Available(iced::Point::new(55., 85.)),
+        mouse::Cursor::Available(iced::Point::new(8., 8.)),
         &mut renderer,
         &mut clipboard::Null,
         &mut messages,

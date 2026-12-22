@@ -243,6 +243,7 @@ struct App {
     mini: mini::Mini,
     appearance: material::Appearance,
     appearance_error: Option<String>,
+    notice: Option<String>,
     presence: DiscordPresence,
     presence_enabled: bool,
     presence_error: Option<String>,
@@ -323,6 +324,9 @@ enum Message {
     QueueMenu(usize, iced::Point),
     Enqueue(SavedTrack),
     SaveTrack(SavedTrack),
+    Download(SavedTrack),
+    Downloaded(Result<PathBuf, String>),
+    DismissNotice,
     PlaylistPicker(u64, playlists::Msg),
     ClosePlaylistPicker,
     ShowSettings,
@@ -402,6 +406,7 @@ impl App {
             mini: mini::Mini::load(),
             appearance: material::Appearance::load(),
             appearance_error: None,
+            notice: None,
             presence: DiscordPresence::start(preference.enabled),
             presence_enabled: preference.enabled,
             presence_error: None,
@@ -438,6 +443,29 @@ impl App {
         self.queue = sources.into_iter().collect();
         self.info = None;
         self.start(Duration::ZERO, true);
+    }
+
+    /// Queues every song of a list and starts playing the chosen one, so the
+    /// following songs continue automatically.
+    fn play_from(&mut self, sources: Vec<QueueItem>, index: usize) {
+        self.autoplay.reset();
+        self.shuffle_order = None;
+        self.queue = sources.into_iter().collect();
+        if self.queue.select(index) {
+            self.info = None;
+            self.start(Duration::ZERO, true);
+        }
+    }
+
+    fn track_actions(track: &SavedTrack) -> Vec<(&'static str, Message)> {
+        let mut actions = vec![
+            ("Add to queue", Message::Enqueue(track.clone())),
+            ("Add to playlist", Message::SaveTrack(track.clone())),
+        ];
+        if matches!(track, SavedTrack::YouTube(_)) {
+            actions.push(("Download", Message::Download(track.clone())));
+        }
+        actions
     }
 
     fn start(&mut self, offset: Duration, playing: bool) {
@@ -600,13 +628,7 @@ impl App {
     }
 
     fn track_menu(&mut self, track: SavedTrack, point: iced::Point) {
-        self.menu = Some((
-            point,
-            vec![
-                ("Add to queue", Message::Enqueue(track.clone())),
-                ("Add to playlist", Message::SaveTrack(track)),
-            ],
-        ));
+        self.menu = Some((point, Self::track_actions(&track)));
     }
 
     fn open_picker(&mut self, track: SavedTrack) -> Task<Message> {
@@ -930,10 +952,12 @@ impl App {
             }
             Message::QueueMenu(i, point) => {
                 if let Some(item) = self.queue.entries().get(i) {
-                    self.menu = Some((
-                        point,
-                        vec![("Add to playlist", Message::SaveTrack(item.saved()))],
-                    ));
+                    let saved = item.saved();
+                    let mut actions = vec![("Add to playlist", Message::SaveTrack(saved.clone()))];
+                    if matches!(saved, SavedTrack::YouTube(_)) {
+                        actions.push(("Download", Message::Download(saved)));
+                    }
+                    self.menu = Some((point, actions));
                 }
             }
             Message::TrackMenu(track, point) => self.track_menu(track, point),
@@ -954,10 +978,7 @@ impl App {
                 {
                     use godzee_music::library::playlists::Edit;
                     let edit = |action| Message::Playlists(playlists::Msg::Edit(action));
-                    let mut actions = vec![
-                        ("Add to queue", Message::Enqueue(entry.track.clone())),
-                        ("Add to playlist", Message::SaveTrack(entry.track.clone())),
-                    ];
+                    let mut actions = Self::track_actions(&entry.track);
                     if i > 0 {
                         actions.push(("Move up", edit(Edit::Earlier(entry.id))));
                     }
@@ -993,6 +1014,31 @@ impl App {
                 }
             }
             Message::SaveTrack(track) => return self.open_picker(track),
+            Message::Download(track) => {
+                self.menu = None;
+                if let SavedTrack::YouTube(track) = track {
+                    self.notice = Some(format!("Downloading {}...", track.title));
+                    let youtube = self.youtube.clone();
+                    return Task::perform(
+                        async move {
+                            let dir = godzee_music::library::downloads_dir()
+                                .map_err(|error| error.to_string())?;
+                            youtube
+                                .download(&track, &dir)
+                                .await
+                                .map_err(|error| error.to_string())
+                        },
+                        Message::Downloaded,
+                    );
+                }
+            }
+            Message::Downloaded(result) => {
+                self.notice = Some(match result {
+                    Ok(path) => format!("Downloaded to {}", path.display()),
+                    Err(error) => format!("Download failed: {error}"),
+                });
+            }
+            Message::DismissNotice => self.notice = None,
             Message::PlaylistPicker(revision, msg) => {
                 if revision == self.picker_revision
                     && let Some(picker) = &mut self.playlist_picker
@@ -1083,8 +1129,14 @@ impl App {
                 self.discover.cover(revision, &id, cover)
             }
             Message::DiscoverPlay { revision, index } => {
-                if let Some(track) = self.discover.track(revision, index) {
-                    self.load([QueueItem::Direct(Source::YouTube(track.clone().into()))]);
+                if let Some(tracks) = self.discover.tracks(revision)
+                    && index < tracks.len()
+                {
+                    let items = tracks
+                        .into_iter()
+                        .map(|track| QueueItem::from_saved(&SavedTrack::YouTube(track)))
+                        .collect::<Vec<_>>();
+                    self.play_from(items, index);
                 }
             }
             Message::Repeat => {
@@ -1356,7 +1408,7 @@ impl App {
     }
 
     fn view(&self) -> Element<'_, Message> {
-        use iced::widget::{Space, column, container, mouse_area, opaque, pin, stack, text};
+        use iced::widget::{Space, column, container, mouse_area, opaque, pin, row, stack, text};
         let mut layers = stack![self.shell()];
         if self.volume_is_open() {
             layers = layers
@@ -1373,11 +1425,36 @@ impl App {
         }
         if self.search.open {
             layers = layers.push(Element::new(context::PaletteBackdrop)).push(
-                container(opaque(
-                    self.search.view(self.window_size.height, self.appearance),
-                ))
-                .center_x(iced::Fill)
-                .padding(iced::Padding::new(12.).top((self.window_size.height * 0.16).min(110.))),
+                container(opaque(self.search.view(self.window_size, self.appearance)))
+                    .padding(iced::Padding::new(20.))
+                    .width(iced::Fill)
+                    .height(iced::Fill),
+            );
+        }
+        if let Some(notice) = &self.notice {
+            let toast = material::floating(
+                self.appearance,
+                row![
+                    text(notice).size(13),
+                    material::button(text("Dismiss").size(11))
+                        .style(dock::soft_button)
+                        .on_press(Message::DismissNotice),
+                ]
+                .spacing(10)
+                .align_y(iced::Alignment::Center),
+                8,
+                iced::Shrink,
+                iced::Shrink,
+            );
+            layers = layers.push(
+                container(opaque(toast))
+                    .padding(
+                        iced::Padding::default()
+                            .left(18.)
+                            .bottom(dock::DOCK_INSET + 12.),
+                    )
+                    .align_left(iced::Fill)
+                    .align_bottom(iced::Fill),
             );
         }
         if let Some(picker) = &self.playlist_picker {

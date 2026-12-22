@@ -221,6 +221,62 @@ impl Youtube {
             .filter(|t| seen.insert(t.id.as_str().to_owned()))
             .collect())
     }
+    /// Saves the audio of `track` into `directory` and returns the written file.
+    pub async fn download(
+        &self,
+        track: &Track,
+        directory: &std::path::Path,
+    ) -> Result<PathBuf, Error> {
+        self.prepare().await?;
+        std::fs::create_dir_all(directory)?;
+        let template = directory
+            .join("%(title).120B [%(id)s].%(ext)s")
+            .to_string_lossy()
+            .into_owned();
+        let arguments = || {
+            vec![
+                "--no-playlist".into(),
+                "--no-simulate".into(),
+                "-f".into(),
+                "bestaudio[ext=m4a][acodec=mp4a.40.2][protocol=https]/bestaudio[ext=m4a]/bestaudio"
+                    .into(),
+                "-o".into(),
+                template.clone(),
+                "--print".into(),
+                "after_move:filepath".into(),
+                track.id.url(),
+            ]
+        };
+        let mut primary = arguments();
+        primary.extend([
+            "--extractor-args".into(),
+            "youtube:player_client=visionos;skip=hls,dash".into(),
+        ]);
+        let timeout = Duration::from_secs(300);
+        let output = match run(primary, timeout).await {
+            Ok(output) => output,
+            Err(Error::Helper(yt_dlp::error::Error::CommandFailed { stderr, .. }))
+                if stderr.contains("Requested format is not available") =>
+            {
+                run(arguments(), timeout).await?
+            }
+            Err(error) => return Err(error),
+        };
+        let path = output
+            .lines()
+            .rev()
+            .map(str::trim)
+            .find(|line| !line.is_empty())
+            .map(PathBuf::from)
+            .ok_or_else(|| Error::Unavailable("YouTube download produced no file".into()))?;
+        if !path.is_file() {
+            return Err(Error::Unavailable(format!(
+                "Downloaded file is missing: {}",
+                path.display()
+            )));
+        }
+        Ok(path)
+    }
 }
 fn runtime() -> Option<(&'static str, PathBuf)> {
     for name in ["deno", "node"] {
@@ -305,12 +361,10 @@ async fn prepare_runtime() -> Result<(), Error> {
     .map_err(|e| Error::Unavailable(e.to_string()))?
 }
 
-async fn execute(extra: Vec<String>) -> Result<String, Error> {
+async fn run(extra: Vec<String>, timeout: Duration) -> Result<String, Error> {
     let mut args: Vec<String> = [
         "--ignore-config",
         "--no-cache-dir",
-        "--skip-download",
-        "--no-check-formats",
         "--no-progress",
         "--no-warnings",
         "--socket-timeout",
@@ -319,7 +373,6 @@ async fn execute(extra: Vec<String>) -> Result<String, Error> {
         "1",
         "--extractor-retries",
         "1",
-        "--dump-single-json",
     ]
     .into_iter()
     .map(str::to_owned)
@@ -330,12 +383,25 @@ async fn execute(extra: Vec<String>) -> Result<String, Error> {
     args.extend(extra);
     let result = Executor {
         executable_path: binary()?,
-        timeout: Duration::from_secs(45),
+        timeout,
         args,
     }
     .execute()
     .await?;
     Ok(result.stdout)
+}
+
+async fn execute(extra: Vec<String>) -> Result<String, Error> {
+    let mut flags: Vec<String> = [
+        "--skip-download",
+        "--no-check-formats",
+        "--dump-single-json",
+    ]
+    .into_iter()
+    .map(str::to_owned)
+    .collect();
+    flags.extend(extra);
+    run(flags, Duration::from_secs(45)).await
 }
 #[derive(Debug, Clone, Deserialize)]
 pub(crate) struct Stream {
@@ -444,7 +510,9 @@ pub(crate) async fn resolve_streams(id: &VideoId, format: Option<&str>) -> Resul
     streams(&output)
 }
 
-pub const DISCOVER_LIMIT: usize = 24;
+pub const DISCOVER_LIMIT: usize = 60;
+/// Songs requested from each YouTube Music search when building Discover.
+const DISCOVER_SEARCH_LIMIT: usize = 15;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Language {
@@ -481,30 +549,40 @@ impl Language {
                 "Kannada romantic songs",
                 "Kannada evergreen songs",
                 "Kannada mass songs",
+                "Kannada melody songs",
+                "Kannada folk songs",
             ],
             Language::Hindi => &[
                 "Hindi hit songs",
                 "Hindi romantic songs",
                 "Bollywood hits",
                 "Hindi evergreen songs",
+                "Hindi sad songs",
+                "Hindi dance songs",
             ],
             Language::English => &[
                 "English hit songs",
                 "English pop hits",
                 "English rock classics",
                 "English love songs",
+                "English acoustic songs",
+                "English party anthems",
             ],
             Language::Malayalam => &[
                 "Malayalam hit songs",
                 "Malayalam romantic songs",
                 "Malayalam evergreen songs",
                 "Malayalam melody hits",
+                "Malayalam sad songs",
+                "Malayalam folk songs",
             ],
             Language::Telugu => &[
                 "Telugu hit songs",
                 "Telugu romantic songs",
                 "Telugu mass songs",
                 "Telugu evergreen songs",
+                "Telugu melody songs",
+                "Telugu folk songs",
             ],
         }
     }
@@ -517,13 +595,13 @@ impl Language {
 
 /// One entry per YouTube Music search the Discover screen runs.
 /// `None` covers every language once so a refresh mixes all five industries;
-/// a specific language searches three of its own queries.
+/// a specific language searches five of its own queries.
 fn discover_requests(language: Option<Language>) -> Vec<(Language, &'static str)> {
     match language {
         Some(language) => {
             let mut queries = language.queries().to_vec();
             fastrand::shuffle(&mut queries);
-            queries.truncate(3);
+            queries.truncate(5);
             queries.into_iter().map(|query| (language, query)).collect()
         }
         None => Language::ALL
@@ -566,7 +644,12 @@ pub async fn discover(
     let requests = discover_requests(language);
     let results = futures_util::future::join_all(requests.into_iter().map(|(language, query)| {
         let provider = Arc::clone(&provider);
-        async move { (language, music::search(&provider, query, 8).await) }
+        async move {
+            (
+                language,
+                music::search(&provider, query, DISCOVER_SEARCH_LIMIT).await,
+            )
+        }
     }))
     .await;
     let mut buckets: Vec<(Language, Vec<music::CatalogSong>)> = Language::ALL
